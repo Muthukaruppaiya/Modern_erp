@@ -1,0 +1,16 @@
+{
+  "name": "indian-erp",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:api": "npm run dev -w @erp/api",
+    "dev:web": "npm run dev -w @erp/web",
+    "db:setup": "powershell -ExecutionPolicy Bypass -File scripts/setup-db.ps1",
+    "db:migrate": "npm run prisma:migrate -w @erp/api",
+    "db:seed": "npm run prisma:seed -w @erp/api"
+  }
+}
