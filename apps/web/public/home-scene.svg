@@ -1,0 +1,254 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Factory campus with office, warehouse, weighbridge, trucks and main gate">
+  <style>
+    .cloud { animation: drift 60s linear infinite; }
+    .cloud.b { animation-duration: 85s; animation-delay: -30s; }
+    .smoke circle { animation: rise 6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+    .smoke circle:nth-child(2) { animation-delay: -2s; }
+    .smoke circle:nth-child(3) { animation-delay: -4s; }
+    .truck-move { animation: drive 22s linear infinite; }
+    .barrier { animation: lift 22s ease-in-out infinite; transform-origin: 1395px 318px; }
+    .beacon { animation: blink 1.6s ease-in-out infinite; }
+    @keyframes drift { from { transform: translateX(0); } to { transform: translateX(-2600px); } }
+    @keyframes rise { 0% { transform: translate(0,0) scale(.6); opacity: .0; } 15% { opacity: .75; } 100% { transform: translate(28px,-90px) scale(1.8); opacity: 0; } }
+    @keyframes drive { 0% { transform: translateX(330px); opacity: 0; } 5% { opacity: 1; } 14% { transform: translateX(330px); } 40% { transform: translateX(0); } 90% { transform: translateX(0); opacity: 1; } 100% { transform: translateX(0); opacity: 0; } }
+    @keyframes lift { 0%, 8% { transform: rotate(0deg); } 14%, 38% { transform: rotate(-70deg); } 46%, 100% { transform: rotate(0deg); } }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dbeafe"/>
+      <stop offset=".65" stop-color="#e0f2fe"/>
+      <stop offset="1" stop-color="#f0f9ff"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1290 90) scale(230)">
+      <stop offset="0" stop-color="#fef9c3" stop-opacity=".95"/>
+      <stop offset=".35" stop-color="#fde68a" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#fde68a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bldg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7ea6d6"/>
+      <stop offset="1" stop-color="#5b86bd"/>
+    </linearGradient>
+    <linearGradient id="bldg2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9dbde3"/>
+      <stop offset="1" stop-color="#7ea3cf"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b9d0e8"/>
+      <stop offset="1" stop-color="#a3bfdc"/>
+    </linearGradient>
+    <linearGradient id="trailer" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="trailer2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0ea5e9"/>
+      <stop offset="1" stop-color="#0369a1"/>
+    </linearGradient>
+    <g id="wheel">
+      <circle r="13" fill="#1e293b"/>
+      <circle r="6" fill="#94a3b8"/>
+      <circle r="2.2" fill="#334155"/>
+    </g>
+  
+    <linearGradient id="fullsky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bfdcf7"/>
+      <stop offset=".45" stop-color="#dcecfb"/>
+      <stop offset=".8" stop-color="#eef7ff"/>
+      <stop offset="1" stop-color="#f5faff"/>
+    </linearGradient>
+    <radialGradient id="bigsun" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1560 300) scale(520)">
+      <stop offset="0" stop-color="#fefce8" stop-opacity=".95"/>
+      <stop offset=".3" stop-color="#fde68a" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#fde68a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="office" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fb3de"/>
+      <stop offset="1" stop-color="#668fc4"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#fullsky)"/>
+  <rect width="1920" height="1080" fill="url(#bigsun)"/>
+
+  <!-- high clouds -->
+  <g class="cloud" fill="#ffffff" opacity=".8">
+    <g transform="translate(1700 170)"><ellipse rx="110" ry="24"/><ellipse cx="-46" cy="-16" rx="54" ry="30"/><ellipse cx="34" cy="-22" rx="62" ry="36"/></g>
+    <g transform="translate(2500 260)"><ellipse rx="80" ry="18"/><ellipse cx="-30" cy="-12" rx="40" ry="22"/><ellipse cx="24" cy="-16" rx="44" ry="26"/></g>
+    <g transform="translate(3300 120)"><ellipse rx="130" ry="26"/><ellipse cx="-50" cy="-18" rx="60" ry="32"/><ellipse cx="40" cy="-24" rx="70" ry="40"/></g>
+  </g>
+  <g class="cloud b" fill="#ffffff" opacity=".6">
+    <g transform="translate(900 110)"><ellipse rx="120" ry="20"/><ellipse cx="-40" cy="-14" rx="56" ry="26"/><ellipse cx="44" cy="-16" rx="60" ry="30"/></g>
+    <g transform="translate(2100 380)"><ellipse rx="90" ry="16"/><ellipse cx="-30" cy="-10" rx="42" ry="20"/><ellipse cx="30" cy="-12" rx="46" ry="22"/></g>
+  </g>
+  <!-- birds -->
+  <g stroke="#64748b" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".55">
+    <path d="M520 230 q10 -10 20 0 q10 -10 20 0"/><path d="M570 205 q8 -8 16 0 q8 -8 16 0"/><path d="M480 260 q7 -7 14 0 q7 -7 14 0"/>
+  </g>
+
+  <!-- far mountains -->
+  <path d="M0 780 L160 640 L300 730 L470 600 L640 720 L820 620 L1000 735 L1180 640 L1380 745 L1560 650 L1760 735 L1920 660 L1920 960 L0 960 Z" fill="#cfe0f2"/>
+  <path d="M0 820 L220 720 L420 790 L640 700 L880 800 L1120 715 L1360 805 L1600 720 L1920 800 L1920 960 L0 960 Z" fill="#c3d7ee"/>
+
+  <!-- left: admin office block -->
+  <g>
+    <rect x="40" y="790" width="190" height="170" rx="6" fill="url(#office)"/>
+    <rect x="30" y="780" width="210" height="16" rx="4" fill="#4a76ad"/>
+    <rect x="92" y="760" width="86" height="22" rx="4" fill="#1e3a8a"/>
+    <text x="135" y="776" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#e0f2fe" letter-spacing="2">OFFICE</text>
+    <g fill="#e0f2fe" opacity=".9">
+      <rect x="58" y="812" width="34" height="24" rx="3"/><rect x="118" y="812" width="34" height="24" rx="3"/><rect x="178" y="812" width="34" height="24" rx="3"/>
+      <rect x="58" y="852" width="34" height="24" rx="3"/><rect x="118" y="852" width="34" height="24" rx="3"/><rect x="178" y="852" width="34" height="24" rx="3"/>
+    </g>
+    <rect x="115" y="900" width="40" height="60" rx="3" fill="#dbeafe"/>
+    <path d="M135 900 V960" stroke="#93c5fd" stroke-width="2"/>
+    <!-- flag -->
+    <path d="M250 700 V960" stroke="#475569" stroke-width="4"/>
+    <rect x="252" y="702" width="44" height="10" fill="#f97316"/><rect x="252" y="712" width="44" height="10" fill="#ffffff"/><rect x="252" y="722" width="44" height="10" fill="#16a34a"/>
+    <circle cx="274" cy="717" r="3.4" fill="none" stroke="#1e3a8a" stroke-width="1.2"/>
+  </g>
+  <g fill="#6fb3a6">
+    <circle cx="20" cy="930" r="26"/><circle cx="300" cy="925" r="24"/><circle cx="324" cy="938" r="18"/>
+  </g>
+
+  <!-- full-width ground and road (campus drawing below is narrower than the frame) -->
+  <rect x="0" y="955" width="1920" height="125" fill="#aec7e2"/>
+  <path d="M0 955 H1920" stroke="#9cb8d6" stroke-width="3"/>
+  <rect x="0" y="1013" width="1920" height="55" fill="#8ea7c4"/>
+  <path d="M0 1040.5 H1920" stroke="#f8fafc" stroke-width="4.4" stroke-dasharray="38 32" opacity=".85"/>
+
+  <!-- main campus (factory, stores, weighbridge, gate) -->
+  <g transform="translate(-480 520) scale(1.45)">
+<!-- distant skyline -->
+  <path d="M560 300 L560 240 L600 240 L600 220 L640 220 L640 255 L690 255 L690 210 L720 210 L720 250 L770 250 L770 230 L820 230 L820 262 L880 262 L880 236 L930 236 L930 268 L1600 268 L1600 300 Z" fill="#c8dbef"/>
+  <path d="M480 300 Q620 250 760 282 T1040 276 T1320 270 T1600 262 L1600 310 L480 310 Z" fill="#bcd3eb"/>
+
+  <!-- factory block -->
+  <g>
+    <!-- chimneys + smoke -->
+    <rect x="745" y="120" width="22" height="120" rx="3" fill="#6b93c6"/>
+    <rect x="741" y="116" width="30" height="10" rx="2" fill="#5b86bd"/>
+    <rect x="745" y="150" width="22" height="7" fill="#e2e8f0" opacity=".8"/>
+    <rect x="795" y="150" width="18" height="90" rx="3" fill="#6b93c6"/>
+    <rect x="791" y="146" width="26" height="9" rx="2" fill="#5b86bd"/>
+    <g class="smoke" fill="#ffffff">
+      <circle cx="756" cy="108" r="12"/><circle cx="756" cy="108" r="10"/><circle cx="756" cy="108" r="11"/>
+    </g>
+    <g class="smoke" fill="#ffffff" style="animation-delay:-1s">
+      <circle cx="804" cy="138" r="9"/><circle cx="804" cy="138" r="8"/><circle cx="804" cy="138" r="9"/>
+    </g>
+    <!-- sawtooth production hall -->
+    <path d="M690 300 L690 214 L730 186 L730 214 L770 186 L770 214 L810 186 L810 214 L850 186 L850 214 L890 186 L890 300 Z" fill="url(#bldg)"/>
+    <path d="M730 186 L730 214 L770 186 M770 186 L770 214 L810 186 M810 186 L810 214 L850 186 M850 186 L850 214 L890 186" stroke="#bfdbfe" stroke-width="2" fill="none" opacity=".6"/>
+    <g fill="#dbeafe" opacity=".85">
+      <rect x="705" y="236" width="26" height="16" rx="2"/><rect x="741" y="236" width="26" height="16" rx="2"/>
+      <rect x="777" y="236" width="26" height="16" rx="2"/><rect x="813" y="236" width="26" height="16" rx="2"/>
+      <rect x="849" y="236" width="26" height="16" rx="2"/>
+    </g>
+    <!-- silo -->
+    <rect x="900" y="200" width="46" height="100" rx="6" fill="url(#bldg2)"/>
+    <ellipse cx="923" cy="200" rx="23" ry="9" fill="#a9c6e8"/>
+    <rect x="950" y="215" width="40" height="85" rx="6" fill="url(#bldg2)"/>
+    <ellipse cx="970" cy="215" rx="20" ry="8" fill="#a9c6e8"/>
+    <path d="M946 232 L950 232 M946 262 L950 262" stroke="#5b86bd" stroke-width="3"/>
+  </g>
+
+  <!-- warehouse / stores -->
+  <g>
+    <path d="M1010 300 L1010 222 L1095 192 L1180 222 L1180 300 Z" fill="url(#bldg)"/>
+    <path d="M1004 224 L1095 188 L1186 224" stroke="#4a76ad" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <rect x="1060" y="246" width="70" height="54" rx="3" fill="#dbeafe" opacity=".9"/>
+    <path d="M1060 256 H1130 M1060 266 H1130 M1060 276 H1130 M1060 286 H1130" stroke="#93c5fd" stroke-width="2"/>
+    <rect x="1074" y="210" width="42" height="12" rx="3" fill="#1e3a8a"/>
+    <text x="1095" y="219.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" font-weight="700" fill="#e0f2fe" letter-spacing="1">STORES</text>
+    <!-- pallets -->
+    <g fill="#f59e0b" opacity=".85">
+      <rect x="1018" y="284" width="30" height="16" rx="2"/><rect x="1022" y="270" width="22" height="14" rx="2"/>
+    </g>
+  </g>
+
+  <!-- trees -->
+  <g fill="#6fb3a6">
+    <circle cx="660" cy="282" r="18"/><circle cx="676" cy="290" r="13"/>
+    <circle cx="1205" cy="284" r="16"/><circle cx="1222" cy="292" r="12"/>
+  </g>
+  <rect x="659" y="290" width="3" height="12" fill="#476b84"/>
+  <rect x="1204" y="292" width="3" height="10" fill="#476b84"/>
+
+  <!-- ground + road -->
+  <rect x="0" y="300" width="1600" height="120" fill="url(#ground)"/>
+  <path d="M440 340 H1600 V378 H440 Z" fill="#8ea7c4"/>
+  <path d="M460 359 H1600" stroke="#f8fafc" stroke-width="3" stroke-dasharray="26 22" opacity=".85"/>
+  <path d="M0 300 H1600" stroke="#9cb8d6" stroke-width="2"/>
+
+  <!-- weighbridge platform + cabin -->
+  <g>
+    <rect x="780" y="333" width="250" height="12" rx="3" fill="#475569"/>
+    <rect x="780" y="331" width="250" height="4" fill="#94a3b8"/>
+    <path d="M770 345 L780 333 M1040 345 L1030 333" stroke="#475569" stroke-width="4"/>
+    <g>
+      <rect x="1050" y="290" width="58" height="46" rx="4" fill="#f8fafc"/>
+      <rect x="1046" y="284" width="66" height="8" rx="3" fill="#1e3a8a"/>
+      <rect x="1058" y="300" width="22" height="16" rx="2" fill="#7dd3fc"/>
+      <rect x="1086" y="300" width="14" height="36" rx="1" fill="#cbd5e1"/>
+      <!-- digital display -->
+      <rect x="1036" y="252" width="86" height="26" rx="4" fill="#0f172a"/>
+      <text x="1079" y="270" text-anchor="middle" font-family="'Courier New', monospace" font-size="15" font-weight="700" fill="#4ade80">25,500 kg</text>
+      <rect x="1077" y="278" width="4" height="8" fill="#334155"/>
+    </g>
+  </g>
+
+  <!-- truck on the weighbridge -->
+  <g transform="translate(800 0)">
+    <rect x="0" y="262" width="150" height="56" rx="5" fill="url(#trailer)"/>
+    <path d="M8 262 L20 244 L132 244 L144 262 Z" fill="#a16207" opacity=".9"/>
+    <path d="M20 250 Q50 238 80 248 T132 248" stroke="#ca8a04" stroke-width="3" fill="none"/>
+    <path d="M16 276 H134 M16 292 H134" stroke="#93c5fd" stroke-width="2" opacity=".6"/>
+    <path d="M152 318 L152 268 Q152 258 162 258 L192 258 L210 282 L214 318 Z" fill="#1e3a8a"/>
+    <path d="M166 264 L188 264 L202 282 L166 282 Z" fill="#bae6fd"/>
+    <rect x="206" y="298" width="10" height="6" rx="2" fill="#fde68a"/>
+    <rect x="-4" y="316" width="222" height="6" rx="2" fill="#0f172a"/>
+    <use href="#wheel" x="28" y="327"/><use href="#wheel" x="60" y="327"/><use href="#wheel" x="120" y="327"/><use href="#wheel" x="188" y="327"/>
+  </g>
+
+  <!-- gate with boom barrier -->
+  <g>
+    <rect x="1370" y="244" width="12" height="96" fill="#1e3a8a"/>
+    <rect x="1560" y="244" width="12" height="96" fill="#1e3a8a"/>
+    <rect x="1362" y="236" width="218" height="20" rx="4" fill="#1e40af"/>
+    <text x="1471" y="250" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="#e0f2fe" letter-spacing="3">MAIN GATE</text>
+    <rect x="1386" y="300" width="18" height="40" rx="3" fill="#e2e8f0"/>
+    <circle class="beacon" cx="1395" cy="296" r="4" fill="#f97316"/>
+    <g class="barrier">
+      <rect x="1395" y="314" width="150" height="8" rx="4" fill="#f8fafc"/>
+      <path d="M1410 314 h14 v8 h-14z M1440 314 h14 v8 h-14z M1470 314 h14 v8 h-14z M1500 314 h14 v8 h-14z M1530 314 h14 v8 h-14z" fill="#ef4444"/>
+    </g>
+    <!-- guard cabin -->
+    <rect x="1300" y="292" width="54" height="48" rx="4" fill="#f8fafc"/>
+    <rect x="1296" y="286" width="62" height="9" rx="3" fill="#1e3a8a"/>
+    <rect x="1310" y="304" width="34" height="16" rx="2" fill="#7dd3fc"/>
+  </g>
+
+  <!-- truck arriving through the gate -->
+  <g class="truck-move">
+    <g transform="translate(1180 0)">
+      <path d="M0 360 L0 318 Q0 308 10 308 L38 308 L54 330 L58 360 Z" fill="#0f766e"/>
+      <path d="M8 314 L34 314 L46 330 L8 330 Z" fill="#bae6fd"/>
+      <rect x="60" y="306" width="120" height="50" rx="5" fill="url(#trailer2)"/>
+      <path d="M70 320 H170 M70 334 H170" stroke="#bae6fd" stroke-width="2" opacity=".55"/>
+      <rect x="-2" y="356" width="186" height="6" rx="2" fill="#0f172a"/>
+      <use href="#wheel" x="22" y="366"/><use href="#wheel" x="92" y="366"/><use href="#wheel" x="150" y="366"/>
+    </g>
+  </g>
+
+  <!-- forklift near stores -->
+  <g transform="translate(1140 300)">
+    <rect x="0" y="-26" width="26" height="20" rx="3" fill="#f59e0b"/>
+    <path d="M4 -26 V-40 H20 V-26" stroke="#334155" stroke-width="2.5" fill="none"/>
+    <path d="M30 -44 V-4 M30 -4 H44" stroke="#334155" stroke-width="3"/>
+    <circle cx="6" cy="-4" r="5" fill="#1e293b"/><circle cx="22" cy="-4" r="5" fill="#1e293b"/>
+  </g>
+
+  </g>
+</svg>

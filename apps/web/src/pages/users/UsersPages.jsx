@@ -7,6 +7,7 @@ import { FormWorkspace, SectionCard, renderField } from "../../forms/FormLayout.
 import { USER_SECTIONS, flattenSections } from "../../forms/catalog.js";
 import { useBundle } from "../../hooks/useBundle.js";
 import { MagneticCard } from "../../components/Interactive.jsx";
+import { PageLoader } from "../../components/Loading.jsx";
 
 export function UsersListPage() {
   const navigate = useNavigate();
@@ -76,7 +77,7 @@ export function UserHistoryPage() {
   useEffect(() => {
     api("/users").then((r) => setRow((r.data || []).find((u) => u.id === id) || null));
   }, [id]);
-  if (!row) return <div className="page-sub">Loading user…</div>;
+  if (!row) return <PageLoader label="Loading user…" />;
   return (
     <div>
       <PageHeader title={row.name} subtitle={row.email} actions={<Link to="/users" className="pill">All users</Link>} />

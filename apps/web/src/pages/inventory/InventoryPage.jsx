@@ -1,3 +1,4 @@
+import { localToday } from "@erp/shared";
 import { useEffect, useState } from "react";
 import { api } from "../../services/api/client.js";
 import { Button, Field, Modal, PageHeader, Table, ErrorText, inr } from "../../components/ui.jsx";
@@ -13,8 +14,8 @@ export default function InventoryPage() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({ sku: "", name: "", hsnSac: "", purchasePrice: 0, salePrice: 0, reorderLevel: 0 });
-  const [adj, setAdj] = useState({ warehouseId: "", productId: "", qtyDelta: 0, date: new Date().toISOString().slice(0, 10) });
-  const [tr, setTr] = useState({ fromWarehouseId: "", toWarehouseId: "", productId: "", qty: 1, date: new Date().toISOString().slice(0, 10) });
+  const [adj, setAdj] = useState({ warehouseId: "", productId: "", qtyDelta: 0, date: localToday() });
+  const [tr, setTr] = useState({ fromWarehouseId: "", toWarehouseId: "", productId: "", qty: 1, date: localToday() });
 
   async function load() {
     const [p, u, t, w, s, l] = await Promise.all([

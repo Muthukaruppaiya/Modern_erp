@@ -1,123 +1,58 @@
 import { z } from "zod";
 import { DOC_TYPES } from "@erp/shared";
-import { prisma } from "../../lib/prisma.js";
-import { asyncHandler } from "../../lib/errors.js";
-import { requireAuth, companyScope, requirePermission } from "../../middleware/auth.js";
 import { documentModule } from "../documents/documents.service.js";
-
-const lineSchema = z.object({
-  productId: z.string().uuid(),
-  qty: z.number().positive(),
-  rate: z.number().nonnegative(),
-  taxRate: z.number().optional(),
-  hsnSac: z.string().optional(),
-});
+import { dateString } from "../../lib/guards.js";
+import { lineSchema, mountDoc, mountPayments, taxHeaderFields, tcsOn } from "../documents/documents.routes.js";
+import { assertOwned } from "../../lib/guards.js";
 
 const headerSchema = z.object({
   partyId: z.string().uuid(),
   warehouseId: z.string().uuid().optional(),
-  date: z.string(),
+  date: dateString,
   notes: z.string().optional(),
   extra: z.record(z.string(), z.any()).optional(),
   quotationId: z.string().uuid().optional(),
   salesOrderId: z.string().uuid().optional(),
-  validUntil: z.string().optional(),
+  validUntil: dateString.optional(),
+  ...taxHeaderFields,
   lines: z.array(lineSchema).min(1),
 });
 
-function mountDoc(router, path, mod) {
-  const scoped = [requireAuth, companyScope];
-  router.get(path, ...scoped, requirePermission(mod.permissionView), asyncHandler(async (req, res) => {
-    res.json(await mod.list(req));
-  }));
-  router.get(`${path}/:id`, ...scoped, requirePermission(mod.permissionView), asyncHandler(async (req, res) => {
-    res.json({ data: await mod.get(req) });
-  }));
-  router.post(path, ...scoped, requirePermission(mod.permissionManage), asyncHandler(async (req, res) => {
-    headerSchema.parse(req.body);
-    res.status(201).json({ data: await mod.create(req) });
-  }));
-  router.post(`${path}/:id/confirm`, ...scoped, requirePermission(mod.permissionManage), asyncHandler(async (req, res) => {
-    res.json({ data: await mod.confirm(req) });
-  }));
-  router.post(`${path}/:id/cancel`, ...scoped, requirePermission(mod.permissionManage), asyncHandler(async (req, res) => {
-    res.json({ data: await mod.cancel(req) });
-  }));
+/** Sales invoice: TCS collected (e.g. s.206C(1) scrap) and cost centre. */
+async function salesTaxHook(db, { req, body, totals }) {
+  if (body.costCentreId) await assertOwned(db, "costCentre", body.costCentreId, req.companyId, "Cost centre");
+  const tcsAmount = tcsOn(totals, body.tcsRate);
+  totals.grandTotal = Math.round((Number(totals.grandTotal) + tcsAmount) * 100) / 100;
+  return { grandTotal: totals.grandTotal, tcsRate: body.tcsRate || 0, tcsAmount, costCentreId: body.costCentreId || null };
 }
 
 export function salesRoutes(router) {
-  const qt = documentModule({
-    model: "quotation",
-    docType: DOC_TYPES.QUOTATION,
-    permissionView: "sales.view",
-    permissionManage: "sales.manage",
-    extraFields: ["validUntil"],
-  });
-  const so = documentModule({
-    model: "salesOrder",
-    docType: DOC_TYPES.SALES_ORDER,
-    permissionView: "sales.view",
-    permissionManage: "sales.manage",
-    extraFields: ["warehouseId", "quotationId"],
-  });
+  const common = { permissionView: "sales.view", permissionManage: "sales.manage" };
+  const qt = documentModule({ ...common, model: "quotation", docType: DOC_TYPES.QUOTATION, extraFields: ["validUntil"] });
+  const so = documentModule({ ...common, model: "salesOrder", docType: DOC_TYPES.SALES_ORDER, extraFields: ["warehouseId", "quotationId"] });
   const sinv = documentModule({
+    ...common,
     model: "salesInvoice",
     docType: DOC_TYPES.SALES_INVOICE,
-    permissionView: "sales.view",
-    permissionManage: "sales.manage",
     extraFields: ["warehouseId", "salesOrderId"],
+    lineExtras: ["batchNo", "serialNos"],
+    headerHook: salesTaxHook,
     stockOnConfirm: { sign: -1, txnType: "SALE" },
-    paymentModel: {
-      model: "customerPayment",
-      invoiceModel: "salesInvoice",
-      docType: DOC_TYPES.CUSTOMER_PAYMENT,
-    },
+    paymentModel: { model: "customerPayment", invoiceModel: "salesInvoice", docType: DOC_TYPES.CUSTOMER_PAYMENT },
   });
   const sret = documentModule({
+    ...common,
     model: "salesReturn",
     docType: DOC_TYPES.SALES_RETURN,
-    permissionView: "sales.view",
-    permissionManage: "sales.manage",
     extraFields: ["warehouseId"],
-    stockOnConfirm: { sign: 1, txnType: "SALE_RETURN" },
+    lineExtras: ["batchNo", "serialNos"],
+    // Goods coming back are valued at current stock cost (not the selling price).
+    stockOnConfirm: { sign: 1, txnType: "SALE_RETURN", options: { costFromStock: true } },
   });
 
-  mountDoc(router, "/sales/quotations", qt);
-  mountDoc(router, "/sales/orders", so);
-  mountDoc(router, "/sales/invoices", sinv);
-  mountDoc(router, "/sales/returns", sret);
-
-  const scoped = [requireAuth, companyScope];
-
-  router.get("/sales/payments/:id", ...scoped, requirePermission("sales.view"), asyncHandler(async (req, res) => {
-    const data = await prisma.customerPayment.findFirst({
-      where: { id: req.params.id, companyId: req.companyId },
-      include: { party: true, allocations: true },
-    });
-    res.json({ data });
-  }));
-
-  router.get("/sales/payments", ...scoped, requirePermission("sales.view"), asyncHandler(async (req, res) => {
-    const data = await prisma.customerPayment.findMany({
-      where: { companyId: req.companyId },
-      include: { party: true, allocations: true },
-      orderBy: { createdAt: "desc" },
-      take: 50,
-    });
-    res.json({ data });
-  }));
-
-  router.post("/sales/payments", ...scoped, requirePermission("sales.manage"), asyncHandler(async (req, res) => {
-    z.object({
-      partyId: z.string().uuid(),
-      date: z.string(),
-      method: z.enum(["CASH", "UPI", "BANK", "CHEQUE", "CARD"]),
-      amount: z.number().positive(),
-      reference: z.string().optional(),
-      notes: z.string().optional(),
-      extra: z.record(z.string(), z.any()).optional(),
-      allocations: z.array(z.object({ invoiceId: z.string().uuid(), amount: z.number().positive() })).optional(),
-    }).parse(req.body);
-    res.status(201).json({ data: await sinv.pay(req) });
-  }));
+  mountDoc(router, "/sales/quotations", qt, headerSchema);
+  mountDoc(router, "/sales/orders", so, headerSchema);
+  mountDoc(router, "/sales/invoices", sinv, headerSchema);
+  mountDoc(router, "/sales/returns", sret, headerSchema);
+  mountPayments(router, "/sales/payments", "customerPayment", sinv, "sales");
 }

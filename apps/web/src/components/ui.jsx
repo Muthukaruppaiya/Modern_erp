@@ -1,5 +1,8 @@
 import { formatIndianDate, formatInr } from "@erp/shared";
+import { useRef } from "react";
 import { Icon } from "./Icons.jsx";
+import { exportTableElement } from "../services/xlsx.js";
+import { toast } from "./Feedback.jsx";
 
 export function PageHeader({ title, subtitle, actions }) {
   return (
@@ -15,7 +18,7 @@ export function PageHeader({ title, subtitle, actions }) {
 
 export function Button({ children, variant = "primary", className = "", ...props }) {
   const cls = {
-    primary: "pill-dark",
+    primary: "pill pill-dark",
     glass: "pill",
     danger: "pill !bg-rose-500 !border-rose-400/40 text-white",
     ghost: "bg-transparent text-[#0f2744]/70 hover:bg-white/60 rounded-full px-3 py-2 text-sm",
@@ -31,10 +34,17 @@ export function Card({ children, className = "" }) {
   return <div className={`glass-card p-5 ${className}`}>{children}</div>;
 }
 
-export function Table({ columns, rows, onRowClick, sortKey, sortDir, onSort, className = "glass-card" }) {
+export function Table({ columns, rows, onRowClick, sortKey, sortDir, onSort, className = "glass-card", exportName, exportable = true }) {
+  const ref = useRef(null);
+  function exportExcel() {
+    const title = exportName || document.querySelector(".page-title")?.textContent?.trim() || "export";
+    const n = exportTableElement(ref.current, `${title} ${new Date().toISOString().slice(0, 10)}`);
+    toast.success(`Exported ${n} row${n === 1 ? "" : "s"} to Excel`);
+  }
   return (
+    <div className="table-wrap">
     <div className={`overflow-auto ${className}`}>
-      <table className="data-table min-w-full text-sm">
+      <table ref={ref} className="data-table min-w-full text-sm">
         <thead>
           <tr>
             {columns.map((c) => (
@@ -74,6 +84,15 @@ export function Table({ columns, rows, onRowClick, sortKey, sortDir, onSort, cla
         </tbody>
       </table>
     </div>
+      {exportable && rows.length > 0 && (
+        <div className="table-foot">
+          <span>{rows.length} row{rows.length === 1 ? "" : "s"}</span>
+          <button type="button" className="table-export" onClick={exportExcel} title="Download as an Excel file">
+            <Icon name="download" size={13} /> Excel
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -109,6 +128,29 @@ export function Status({ value }) {
     RELEASED: "bg-sky-500/12 text-sky-800",
     IN_PROGRESS: "bg-indigo-500/12 text-indigo-800",
     DONE: "bg-emerald-500/12 text-emerald-800",
+    IN: "bg-sky-500/12 text-sky-800",
+    OUT: "bg-emerald-500/12 text-emerald-800",
+    FINALIZED: "bg-indigo-500/12 text-indigo-800",
+    PAID: "bg-emerald-500/12 text-emerald-800",
+    PENDING: "bg-amber-500/12 text-amber-800",
+    "AWAITING APPROVAL": "bg-amber-500/15 text-amber-800",
+    APPROVED: "bg-emerald-500/12 text-emerald-800",
+    REJECTED: "bg-red-500/12 text-red-700",
+    ACCEPTED: "bg-emerald-500/12 text-emerald-800",
+    PASSED: "bg-emerald-500/12 text-emerald-800",
+    FAILED: "bg-red-500/12 text-red-700",
+    "UNDER QC": "bg-amber-500/12 text-amber-800",
+    EXPIRED: "bg-red-500/12 text-red-700",
+    EXPIRING: "bg-amber-500/12 text-amber-800",
+    OVER: "bg-red-500/12 text-red-700",
+    NEAR: "bg-amber-500/12 text-amber-800",
+    OK: "bg-emerald-500/12 text-emerald-800",
+    BEHIND: "bg-amber-500/12 text-amber-800",
+    ACTIVE: "bg-emerald-500/12 text-emerald-800",
+    RESIGNED: "bg-slate-500/12 text-slate-700",
+    TERMINATED: "bg-red-500/12 text-red-700",
+    RETIRED: "bg-slate-500/12 text-slate-700",
+    ABSCONDED: "bg-red-500/12 text-red-700",
   };
   return (
     <span className={`status-pill ${map[value] || "bg-slate-100"}`}>

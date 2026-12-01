@@ -2,6 +2,7 @@ import { z } from "zod";
 import { asyncHandler } from "../../lib/errors.js";
 import { requireAuth, setAuthCookie, clearAuthCookie, signToken } from "../../middleware/auth.js";
 import * as service from "./auth.service.js";
+import { normalizeIndianFields } from "../../lib/indian.js";
 
 const registerSchema = z.object({
   organizationName: z.string().min(2).optional(),
@@ -25,6 +26,8 @@ export function authRoutes(router) {
     "/auth/register",
     asyncHandler(async (req, res) => {
       const body = registerSchema.parse(req.body);
+      normalizeIndianFields({ gstin: body.gstin, pan: body.pan, stateCode: body.stateCode }, { label: "Company" });
+      if (body.gstin) { body.gstin = body.gstin.trim().toUpperCase(); body.stateCode = body.gstin.slice(0, 2); body.pan = body.gstin.slice(2, 12); }
       const { user, company } = await service.register(body);
       const token = signToken({ sub: user.id });
       setAuthCookie(res, token);
@@ -36,10 +39,22 @@ export function authRoutes(router) {
     "/auth/login",
     asyncHandler(async (req, res) => {
       const body = loginSchema.parse(req.body);
-      const user = await service.login(body.email, body.password);
+      const user = await service.login(body.email, body.password, req.ip);
       const token = signToken({ sub: user.id });
       setAuthCookie(res, token);
       res.json({ data: { userId: user.id } });
+    })
+  );
+
+  router.post(
+    "/auth/password",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const body = z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(1) }).parse(req.body);
+      const user = await service.changePassword(req.user, body.currentPassword, body.newPassword);
+      // Re-issue this device's session so it survives the sign-out of older tokens.
+      setAuthCookie(res, signToken({ sub: user.id }));
+      res.json({ data: true });
     })
   );
 

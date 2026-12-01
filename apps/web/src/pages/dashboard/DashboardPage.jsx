@@ -5,6 +5,7 @@ import { Status, Table, idate, inr } from "../../components/ui.jsx";
 import { MagneticCard, MagneticLink } from "../../components/Interactive.jsx";
 import { Icon } from "../../components/Icons.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { PageLoader } from "../../components/Loading.jsx";
 
 function useCount(n) {
   const [v, setV] = useState(0);
@@ -118,7 +119,7 @@ function Kpi({ label, value, hint, to, icon, tone }) {
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, company } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
@@ -133,7 +134,7 @@ export default function DashboardPage() {
   }, []);
 
   if (error) return <div className="text-rose-600">{error}</div>;
-  if (!data) return <div className="page-sub">Loading finance workspace…</div>;
+  if (!data) return <PageLoader label="Loading finance workspace…" />;
 
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -147,11 +148,11 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="home-head mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-slate-500 tracking-wide">{hello}, {user?.name?.split(" ")[0] || "there"}</p>
-          <h1 className="page-title">Finance dashboard</h1>
-          <p className="page-sub max-w-2xl">Live GST-ready sales, purchases and stock. Government filing is not connected.</p>
+          <p className="text-sm font-semibold text-sky-900/70 tracking-wide">{hello}, {user?.name?.split(" ")[0] || "there"}</p>
+          <h1 className="page-title !text-[30px] mt-1">{company?.tradeName || company?.legalName || "Dashboard"}</h1>
+          <p className="page-sub max-w-2xl !text-slate-600">Live GST-ready sales, purchases and stock — from the gate to the books.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="pill" onClick={() => setTick((t) => t + 1)}>Refresh</button>

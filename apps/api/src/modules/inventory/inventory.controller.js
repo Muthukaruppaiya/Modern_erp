@@ -6,6 +6,27 @@ import { paginated, parsePage } from "../../lib/pagination.js";
 import { nextDocumentNumber, nextMasterNumber } from "../../lib/numbering.js";
 import { applyStockMove } from "../../lib/stock.js";
 import { DOC_TYPES } from "@erp/shared";
+import { assertOwned, dateString } from "../../lib/guards.js";
+
+async function assertProductRefs(body, companyId) {
+  await assertOwned(prisma, "uom", body.uomId, companyId, "Unit of measure");
+  await assertOwned(prisma, "taxRate", body.taxRateId, companyId, "Tax rate");
+  if (body.categoryId) await assertOwned(prisma, "productCategory", body.categoryId, companyId, "Category");
+}
+
+async function assertStockRefs(warehouseIds, productIds, companyId) {
+  await assertOwned(prisma, "warehouse", warehouseIds, companyId, "Warehouse");
+  await assertOwned(prisma, "product", productIds, companyId, "Product");
+}
+
+/** Batch / serial / expiry / QC settings of a product. */
+const trackingFields = {
+  trackingMode: z.enum(["NONE", "BATCH", "SERIAL"]).optional(),
+  hasExpiry: z.boolean().optional(),
+  shelfLifeDays: z.number().int().min(1).max(36500).optional().nullable(),
+  qcRequired: z.boolean().optional(),
+  qcParams: z.array(z.object({ name: z.string().min(1).max(80), spec: z.string().max(200).optional() })).max(40).optional(),
+};
 
 const productSchema = z.object({
   sku: z.string().optional(),
@@ -21,6 +42,7 @@ const productSchema = z.object({
   reorderLevel: z.number().nonnegative().optional(),
   isActive: z.boolean().optional(),
   extra: z.record(z.string(), z.any()).optional(),
+  ...trackingFields,
 });
 
 export function inventoryRoutes(router) {
@@ -67,7 +89,10 @@ export function inventoryRoutes(router) {
       branchId: z.string().uuid().optional(),
       isDefault: z.boolean().optional(),
     }).parse(req.body);
-    const data = await prisma.warehouse.create({ data: { ...body, companyId: req.companyId } });
+    if (body.branchId) await assertOwned(prisma, "branch", body.branchId, req.companyId, "Branch");
+    // Stock and its ledger postings roll up to a branch: default to the head office.
+    const branchId = body.branchId || (await prisma.branch.findFirst({ where: { companyId: req.companyId, isHeadOffice: true } }))?.id;
+    const data = await prisma.warehouse.create({ data: { ...body, branchId, companyId: req.companyId } });
     res.status(201).json({ data });
   }));
 
@@ -111,6 +136,7 @@ export function inventoryRoutes(router) {
 
   router.post("/inventory/products", ...scoped, requirePermission("inventory.manage"), asyncHandler(async (req, res) => {
     const body = productSchema.parse(req.body);
+    await assertProductRefs(body, req.companyId);
     const data = await prisma.$transaction(async (tx) => {
       const sku = body.sku?.trim() || await nextMasterNumber(tx, { companyId: req.companyId, seriesKey: "SKU" });
       return tx.product.create({
@@ -124,6 +150,7 @@ export function inventoryRoutes(router) {
     const body = productSchema.parse(req.body);
     const existing = await prisma.product.findFirst({ where: { id: req.params.id, companyId: req.companyId } });
     if (!existing) throw new AppError(404, "NOT_FOUND", "Product not found");
+    await assertProductRefs(body, req.companyId);
     const data = await prisma.product.update({
       where: { id: existing.id },
       data: { ...body, categoryId: body.categoryId || null },
@@ -160,10 +187,19 @@ export function inventoryRoutes(router) {
   router.post("/inventory/adjustments", ...scoped, requirePermission("inventory.stock.adjust"), asyncHandler(async (req, res) => {
     const body = z.object({
       warehouseId: z.string().uuid(),
-      date: z.string(),
+      date: dateString,
       reason: z.string().optional(),
-      lines: z.array(z.object({ productId: z.string().uuid(), qtyDelta: z.number() })).min(1),
+      lines: z.array(z.object({
+        productId: z.string().uuid(),
+        qtyDelta: z.number().refine((n) => n !== 0, "Quantity cannot be zero"),
+        unitCost: z.number().nonnegative().optional(),
+        batchNo: z.string().max(60).optional().nullable(),
+        mfgDate: dateString.optional().nullable(),
+        expiryDate: dateString.optional().nullable(),
+        serialNos: z.array(z.string().min(1).max(80)).max(5000).optional(),
+      })).min(1),
     }).parse(req.body);
+    await assertStockRefs(body.warehouseId, body.lines.map((l) => l.productId), req.companyId);
     const data = await prisma.$transaction(async (tx) => {
       const number = await nextDocumentNumber(tx, { companyId: req.companyId, docType: DOC_TYPES.STOCK_ADJUSTMENT });
       const adj = await tx.stockAdjustment.create({
@@ -174,7 +210,13 @@ export function inventoryRoutes(router) {
           date: new Date(body.date),
           status: "CONFIRMED",
           reason: body.reason,
-          lines: { create: body.lines },
+          lines: {
+            create: body.lines.map((l) => ({
+              productId: l.productId, qtyDelta: l.qtyDelta, batchNo: l.batchNo || null,
+              mfgDate: l.mfgDate ? new Date(l.mfgDate) : null, expiryDate: l.expiryDate ? new Date(l.expiryDate) : null,
+              serialNos: l.serialNos?.length ? l.serialNos : undefined,
+            })),
+          },
         },
       });
       for (const line of body.lines) {
@@ -186,7 +228,14 @@ export function inventoryRoutes(router) {
           txnType: "ADJUST",
           refType: "STOCK_ADJUSTMENT",
           refId: adj.id,
+          refNumber: number,
           note: body.reason,
+          date: body.date,
+          batchNo: line.batchNo, mfgDate: line.mfgDate, expiryDate: line.expiryDate, serialNos: line.serialNos,
+          // Stock added: valued at the given cost, else current average. Stock removed (damage, expiry, QC rejects): any lot.
+          ...(line.qtyDelta > 0
+            ? (line.unitCost != null ? { unitCost: line.unitCost } : { costFromStock: true })
+            : { allowExpired: true, allowRejected: true }),
         });
       }
       return adj;
@@ -208,9 +257,15 @@ export function inventoryRoutes(router) {
     const body = z.object({
       fromWarehouseId: z.string().uuid(),
       toWarehouseId: z.string().uuid(),
-      date: z.string(),
-      lines: z.array(z.object({ productId: z.string().uuid(), qty: z.number().positive() })).min(1),
+      date: dateString,
+      lines: z.array(z.object({
+        productId: z.string().uuid(),
+        qty: z.number().positive(),
+        batchNo: z.string().max(60).optional().nullable(),
+        serialNos: z.array(z.string().min(1).max(80)).max(5000).optional(),
+      })).min(1),
     }).parse(req.body);
+    await assertStockRefs([body.fromWarehouseId, body.toWarehouseId], body.lines.map((l) => l.productId), req.companyId);
     if (body.fromWarehouseId === body.toWarehouseId) {
       throw new AppError(400, "INVALID", "Warehouses must be different");
     }
@@ -224,11 +279,11 @@ export function inventoryRoutes(router) {
           number,
           date: new Date(body.date),
           status: "CONFIRMED",
-          lines: { create: body.lines },
+          lines: { create: body.lines.map((l) => ({ productId: l.productId, qty: l.qty, batchNo: l.batchNo || null, serialNos: l.serialNos?.length ? l.serialNos : undefined })) },
         },
       });
       for (const line of body.lines) {
-        await applyStockMove(tx, {
+        const out = await applyStockMove(tx, {
           companyId: req.companyId,
           warehouseId: body.fromWarehouseId,
           productId: line.productId,
@@ -236,16 +291,27 @@ export function inventoryRoutes(router) {
           txnType: "TRANSFER_OUT",
           refType: "STOCK_TRANSFER",
           refId: tr.id,
+          date: body.date,
+          batchNo: line.batchNo || undefined,
+          serialNos: line.serialNos,
         });
-        await applyStockMove(tx, {
-          companyId: req.companyId,
-          warehouseId: body.toWarehouseId,
-          productId: line.productId,
-          qtyDelta: Number(line.qty),
-          txnType: "TRANSFER_IN",
-          refType: "STOCK_TRANSFER",
-          refId: tr.id,
-        });
+        // The same batches, expiry dates, serials and costs arrive at the destination.
+        for (const lot of out?.lots || []) {
+          await applyStockMove(tx, {
+            companyId: req.companyId,
+            warehouseId: body.toWarehouseId,
+            productId: line.productId,
+            qtyDelta: lot.qty,
+            txnType: "TRANSFER_IN",
+            refType: "STOCK_TRANSFER",
+            refId: tr.id,
+            unitCost: lot.unitCost,
+            batchNo: lot.batchNo || undefined,
+            expiryDate: lot.expiryDate || undefined,
+            mfgDate: lot.mfgDate || undefined,
+            serialNos: lot.serialNo ? [lot.serialNo] : undefined,
+          });
+        }
       }
       return tr;
     });

@@ -5,7 +5,7 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import { Button, ErrorText, Field } from "../../components/ui.jsx";
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("admin@demo-erp.local");
+  const [email, setEmail] = useState("muthu@gmail.com");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const navigate = useNavigate();

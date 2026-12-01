@@ -4,6 +4,7 @@ import { asyncHandler, AppError } from "../../lib/errors.js";
 import { requireAuth, companyScope, requirePermission } from "../../middleware/auth.js";
 import { nextMasterNumber } from "../../lib/numbering.js";
 import { applyStockMove } from "../../lib/stock.js";
+import { assertOwned } from "../../lib/guards.js";
 
 function requiredQty(line, woQty, outputQty) {
   const factor = Number(woQty) / Number(outputQty || 1);
@@ -65,6 +66,7 @@ export function productionRoutes(router) {
     if (body.lines.some((l) => l.productId === body.productId)) {
       throw new AppError(400, "BOM_CYCLE", "Finished item cannot also be a component");
     }
+    await assertOwned(prisma, "product", [body.productId, ...body.lines.map((l) => l.productId)], req.companyId, "Product");
     const data = await prisma.$transaction(async (tx) => {
       const number = await nextMasterNumber(tx, { companyId: req.companyId, seriesKey: "BOM" });
       return tx.bom.create({
@@ -122,6 +124,7 @@ export function productionRoutes(router) {
     }).parse(req.body);
     const bom = await prisma.bom.findFirst({ where: { id: body.bomId, companyId: req.companyId } });
     if (!bom) throw new AppError(404, "NOT_FOUND", "BOM not found");
+    await assertOwned(prisma, "warehouse", body.warehouseId, req.companyId, "Warehouse");
     const data = await prisma.$transaction(async (tx) => {
       const number = await nextMasterNumber(tx, { companyId: req.companyId, seriesKey: "WORK_ORDER" });
       return tx.workOrder.create({
@@ -142,6 +145,7 @@ export function productionRoutes(router) {
   }));
 
   router.post("/production/work-orders/:id/complete", ...scoped, requirePermission("production.manage"), asyncHandler(async (req, res) => {
+    const body = z.object({ batchNo: z.string().max(60).optional().nullable(), mfgDate: z.string().optional().nullable(), expiryDate: z.string().optional().nullable() }).parse(req.body || {});
     const wo = await prisma.workOrder.findFirst({
       where: { id: req.params.id, companyId: req.companyId },
       include: { bom: { include: { lines: true } } },
@@ -150,11 +154,18 @@ export function productionRoutes(router) {
     if (wo.status === "DONE") throw new AppError(400, "DONE", "Work order already completed");
     if (wo.status === "CANCELLED") throw new AppError(400, "CANCELLED", "Work order is cancelled");
     if (wo.status === "DRAFT") throw new AppError(400, "NOT_RELEASED", "Release the work order before posting production");
-    const factor = Number(wo.qty) / Number(wo.bom.outputQty || 1);
     const data = await prisma.$transaction(async (tx) => {
+      // Atomic status change: a double click cannot post production twice.
+      const moved = await tx.workOrder.updateMany({
+        where: { id: wo.id, status: { in: ["RELEASED", "IN_PROGRESS"] } },
+        data: { status: "DONE", completedAt: new Date() },
+      });
+      if (!moved.count) throw new AppError(400, "DONE", "Work order already completed");
+      // Materials are issued at FIFO / average cost; the finished goods carry that total cost.
+      let materialCost = 0;
       for (const line of wo.bom.lines) {
-        const need = Number(line.qty) * factor * (1 + Number(line.scrapPct || 0) / 100);
-        await applyStockMove(tx, {
+        const need = requiredQty(line, wo.qty, wo.bom.outputQty);
+        const out = await applyStockMove(tx, {
           companyId: req.companyId,
           warehouseId: wo.warehouseId,
           productId: line.productId,
@@ -164,6 +175,7 @@ export function productionRoutes(router) {
           refId: wo.id,
           note: `Issue ${wo.number}`,
         });
+        materialCost += out?.value || 0;
       }
       await applyStockMove(tx, {
         companyId: req.companyId,
@@ -173,14 +185,20 @@ export function productionRoutes(router) {
         txnType: "PRODUCTION_RECEIPT",
         refType: "WORK_ORDER",
         refId: wo.id,
+        refNumber: wo.number,
         note: `Receipt ${wo.number}`,
+        unitCost: Number(wo.qty) ? Math.round((materialCost / Number(wo.qty)) * 10000) / 10000 : 0,
+        // The production batch defaults to the work-order number.
+        batchNo: body.batchNo || wo.number,
+        mfgDate: body.mfgDate || new Date().toISOString().slice(0, 10),
+        expiryDate: body.expiryDate || undefined,
+        qc: { sourceType: "WORK_ORDER", sourceId: wo.id, sourceNumber: wo.number },
       });
-      return tx.workOrder.update({
+      return tx.workOrder.findUnique({
         where: { id: wo.id },
-        data: { status: "DONE", completedAt: new Date() },
         include: { product: true, warehouse: true, bom: { include: { lines: { include: { product: true } } } } },
       });
-    });
+    }, { timeout: 30000 });
     res.json({ data });
   }));
 

@@ -5,21 +5,25 @@ import { requireAuth, companyScope, requirePermission } from "../../middleware/a
 import { ensureNumbering } from "../../lib/numbering.js";
 import { ensurePermissions } from "../auth/auth.service.js";
 import { ensureLookups, listsToMap } from "../../lib/lookups.js";
+import { ensureTdsSections } from "../../lib/tds.js";
 
 export function settingsRoutes(router) {
   const scoped = [requireAuth, companyScope];
 
   router.get("/lookups/bundle", ...scoped, asyncHandler(async (req, res) => {
     const lists = await ensureLookups(req.companyId);
-    const [uoms, taxes, cats, warehouses, roles, branches, products, parties] = await Promise.all([
+    await ensureTdsSections(prisma, req.companyId);
+    const [uoms, taxes, cats, warehouses, roles, branches, products, parties, costCentres, tdsSections] = await Promise.all([
       prisma.uom.findMany({ where: { companyId: req.companyId }, orderBy: { code: "asc" } }),
       prisma.taxRate.findMany({ where: { companyId: req.companyId }, orderBy: { rate: "asc" } }),
       prisma.productCategory.findMany({ where: { companyId: req.companyId }, orderBy: { name: "asc" } }),
       prisma.warehouse.findMany({ where: { companyId: req.companyId }, orderBy: { name: "asc" } }),
       prisma.role.findMany({ where: { companyId: req.companyId }, orderBy: { name: "asc" } }),
       prisma.branch.findMany({ where: { companyId: req.companyId }, orderBy: { name: "asc" } }),
-      prisma.product.findMany({ where: { companyId: req.companyId, deletedAt: null, isActive: true }, orderBy: { name: "asc" }, take: 500, select: { id: true, sku: true, name: true, purchasePrice: true, salePrice: true } }),
-      prisma.party.findMany({ where: { companyId: req.companyId, deletedAt: null }, orderBy: { name: "asc" }, take: 500, select: { id: true, code: true, name: true, gstin: true, isSupplier: true, isCustomer: true } }),
+      prisma.product.findMany({ where: { companyId: req.companyId, deletedAt: null, isActive: true }, orderBy: { name: "asc" }, take: 500, select: { id: true, sku: true, name: true, purchasePrice: true, salePrice: true, type: true, trackingMode: true, hasExpiry: true, qcRequired: true, shelfLifeDays: true } }),
+      prisma.party.findMany({ where: { companyId: req.companyId, deletedAt: null }, orderBy: { name: "asc" }, take: 500, select: { id: true, code: true, name: true, gstin: true, pan: true, isSupplier: true, isCustomer: true, tdsSectionId: true } }),
+      prisma.costCentre.findMany({ where: { companyId: req.companyId, isActive: true }, orderBy: { code: "asc" } }),
+      prisma.tdsSection.findMany({ where: { companyId: req.companyId, isActive: true }, orderBy: { code: "asc" } }),
     ]);
     res.json({
       data: {
@@ -33,6 +37,8 @@ export function settingsRoutes(router) {
         products,
         suppliers: parties.filter((p) => p.isSupplier),
         customers: parties.filter((p) => p.isCustomer),
+        costCentres,
+        tdsSections,
       },
     });
   }));

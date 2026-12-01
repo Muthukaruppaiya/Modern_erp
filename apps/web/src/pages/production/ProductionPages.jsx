@@ -5,6 +5,7 @@ import { Button, ErrorText, Field, PageHeader, Status, Table, Toolbar, idate } f
 import { Icon } from "../../components/Icons.jsx";
 import { FormWorkspace, SectionCard } from "../../forms/FormLayout.jsx";
 import { MagneticCard, MagneticLink } from "../../components/Interactive.jsx";
+import { PageLoader } from "../../components/Loading.jsx";
 
 const FLOW = [
   { key: "bom", label: "1. BOM", hint: "Define recipe", to: "/production/boms" },
@@ -204,7 +205,7 @@ export function BomHistoryPage() {
   const [row, setRow] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => { api(`/production/boms/${id}`).then((r) => setRow(r.data)).catch((e) => setError(e.message)); }, [id]);
-  if (!row) return <div className="page-sub">Loading BOM…</div>;
+  if (!row) return <PageLoader label="Loading BOM…" />;
   return (
     <div>
       <PageHeader
@@ -385,7 +386,7 @@ export function WorkOrderHistoryPage() {
       await load();
     } catch (e) { setError(e.message); } finally { setBusy(""); }
   }
-  if (!row) return <div className="page-sub">Loading work order…</div>;
+  if (!row) return <PageLoader label="Loading work order…" />;
   const short = (row.materials || []).some((m) => m.short > 0);
   const canRelease = row.status === "DRAFT";
   const canStart = row.status === "RELEASED";

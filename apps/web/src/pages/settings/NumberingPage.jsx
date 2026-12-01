@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../services/api/client.js";
 import { Button, ErrorText, Field, PageHeader } from "../../components/ui.jsx";
 import { MagneticCard } from "../../components/Interactive.jsx";
+import { PageLoader } from "../../components/Loading.jsx";
 
 export default function NumberingPage() {
   const [data, setData] = useState(null);
@@ -54,7 +55,7 @@ export default function NumberingPage() {
     setData((d) => ({ ...d, documents: d.documents.map((r) => (r.id === id ? { ...r, [field]: value } : r)) }));
   }
 
-  if (!data) return <div className="page-sub">Loading numbering…</div>;
+  if (!data) return <PageLoader label="Loading numbering…" />;
 
   return (
     <div>

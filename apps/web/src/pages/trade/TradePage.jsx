@@ -1,3 +1,4 @@
+import { localToday } from "@erp/shared";
 import { useEffect, useState } from "react";
 import { api } from "../../services/api/client.js";
 import { Button, Field, Modal, PageHeader, Status, Table, ErrorText, inr, idate } from "../../components/ui.jsx";
@@ -30,7 +31,7 @@ export default function TradePage({ kind }) {
   const [form, setForm] = useState({
     partyId: "",
     warehouseId: "",
-    date: new Date().toISOString().slice(0, 10),
+    date: localToday(),
     productId: "",
     qty: 1,
     rate: 0,

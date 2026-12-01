@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { api } from "../services/api/client.js";
+import { hideBootLoader } from "../components/Loading.jsx";
 
 const AuthContext = createContext(null);
 
@@ -23,6 +24,7 @@ export function AuthProvider({ children }) {
       setUser(null);
     } finally {
       setLoading(false);
+      hideBootLoader();
     }
   }
 

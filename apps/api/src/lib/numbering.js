@@ -9,57 +9,35 @@ export async function nextDocumentNumber(tx, { companyId, docType, prefix }) {
   if (!fy) {
     throw new AppError(400, "NO_FY", "Set a current financial year before creating documents");
   }
-  let series = await tx.documentSeries.findUnique({
-    where: {
-      companyId_financialYearId_docType: {
-        companyId,
-        financialYearId: fy.id,
-        docType,
-      },
+  // Atomic: upsert + increment takes a row lock, so concurrent saves never get the same number.
+  const where = {
+    companyId_financialYearId_docType: { companyId, financialYearId: fy.id, docType },
+  };
+  const series = await tx.documentSeries.upsert({
+    where,
+    create: {
+      companyId,
+      financialYearId: fy.id,
+      docType,
+      prefix: prefix || defaultPrefix(docType, fy.code),
+      nextNumber: 2,
+      padding: 4,
     },
+    update: { nextNumber: { increment: 1 } },
   });
-  if (!series) {
-    series = await tx.documentSeries.create({
-      data: {
-        companyId,
-        financialYearId: fy.id,
-        docType,
-        prefix: prefix || defaultPrefix(docType, fy.code),
-        nextNumber: 1,
-        padding: 4,
-      },
-    });
-  }
-  const n = series.nextNumber;
-  await tx.documentSeries.update({
-    where: { id: series.id },
-    data: { nextNumber: n + 1 },
-  });
+  const n = series.nextNumber - 1;
   const num = String(n).padStart(series.padding, "0");
   return `${series.prefix}-${num}`;
 }
 
 export async function nextMasterNumber(tx, { companyId, seriesKey }) {
   const def = MASTER_SERIES[seriesKey] || { prefix: seriesKey, padding: 4 };
-  let series = await tx.masterSeries.findUnique({
+  const series = await tx.masterSeries.upsert({
     where: { companyId_seriesKey: { companyId, seriesKey } },
+    create: { companyId, seriesKey, prefix: def.prefix, nextNumber: 2, padding: def.padding },
+    update: { nextNumber: { increment: 1 } },
   });
-  if (!series) {
-    series = await tx.masterSeries.create({
-      data: {
-        companyId,
-        seriesKey,
-        prefix: def.prefix,
-        nextNumber: 1,
-        padding: def.padding,
-      },
-    });
-  }
-  const n = series.nextNumber;
-  await tx.masterSeries.update({
-    where: { id: series.id },
-    data: { nextNumber: n + 1 },
-  });
+  const n = series.nextNumber - 1;
   return `${series.prefix}-${String(n).padStart(series.padding, "0")}`;
 }
 
@@ -101,7 +79,7 @@ export async function ensureNumbering(companyId) {
   return { masters, documents, financialYear: fy };
 }
 
-function defaultPrefix(docType, fyCode) {
+export function defaultPrefix(docType, fyCode) {
   const map = {
     PURCHASE_ORDER: "PO",
     GRN: "GRN",
@@ -115,6 +93,10 @@ function defaultPrefix(docType, fyCode) {
     STOCK_TRANSFER: "TRN",
     SUPPLIER_PAYMENT: "SPAY",
     CUSTOMER_PAYMENT: "RPAY",
+    JOURNAL: "JV",
+    GATE_ENTRY: "GE",
+    WEIGH_SLIP: "WB",
+    QC_INSPECTION: "QC",
   };
   return `${map[docType] || "DOC"}/${fyCode}`;
 }

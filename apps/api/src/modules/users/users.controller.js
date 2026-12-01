@@ -4,6 +4,7 @@ import { prisma } from "../../lib/prisma.js";
 import { asyncHandler, AppError } from "../../lib/errors.js";
 import { requireAuth, companyScope, requirePermission } from "../../middleware/auth.js";
 import { paginated, parsePage } from "../../lib/pagination.js";
+import { passwordProblem } from "../../lib/rateLimit.js";
 
 export function userRoutes(router) {
   router.get(
@@ -63,6 +64,8 @@ export function userRoutes(router) {
         where: { id: body.roleId, companyId: req.companyId },
       });
       if (!role) throw new AppError(400, "INVALID_ROLE", "Role not found");
+      const weak = passwordProblem(body.password, { email: body.email, name: body.name });
+      if (weak) throw new AppError(400, "WEAK_PASSWORD", weak);
       const passwordHash = await bcrypt.hash(body.password, 10);
       const data = await prisma.$transaction(async (tx) => {
         let user = await tx.user.findUnique({ where: { email: body.email.toLowerCase() } });

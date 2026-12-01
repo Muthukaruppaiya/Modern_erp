@@ -12,6 +12,8 @@ const GROUPS = [
       { to: "/company/financial-years", label: "Financial years", desc: "FY start, end and lock" },
       { to: "/settings/numbering", label: "Numbering & prefixes", desc: "SKU, customer, supplier, CRM, BOM, work orders" },
       { to: "/settings/lookups", label: "Dropdown lists", desc: "Brands, GST types, lead sources — all form choices" },
+      { to: "/settings/preferences", label: "Print, approvals & weighbridge", desc: "Logo, bank details, terms, PO approval limit, scale port" },
+      { to: "/settings/import", label: "Import from Excel", desc: "Products, customers, suppliers, opening stock" },
     ],
   },
   {
@@ -20,6 +22,7 @@ const GROUPS = [
     items: [
       { to: "/users", label: "Users", desc: "Create logins and assign companies" },
       { to: "/users/roles", label: "Roles & permissions", desc: "Admin, accountant, store, sales" },
+      { to: "/account", label: "My account & password", desc: "Change your password, sign out other devices" },
     ],
   },
   {

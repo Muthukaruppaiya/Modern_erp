@@ -1,8 +1,14 @@
 import bcrypt from "bcryptjs";
 import { PERMISSIONS, SYSTEM_ROLES, currentIndianFy, DOC_TYPES } from "@erp/shared";
 import { ensureLookups } from "../../lib/lookups.js";
+import { ensureAccounts } from "../../lib/accounting.js";
+import { defaultPrefix } from "../../lib/numbering.js";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../lib/errors.js";
+import { assertLoginAllowed, clearLoginFailures, passwordProblem, recordLoginFailure } from "../../lib/rateLimit.js";
+
+const DUMMY_HASH = bcrypt.hashSync("timing-equaliser-not-a-password", 10);
+
 
 export async function ensurePermissions() {
   await prisma.$transaction(
@@ -20,7 +26,7 @@ export async function ensurePermissions() {
   for (const role of roles) {
     const have = new Set(role.permissions.map((rp) => rp.permissionId));
     const keys = role.name === SYSTEM_ROLES.STAFF
-      ? ["dashboard.view", "inventory.view", "purchase.view", "sales.view", "sales.manage", "production.view"]
+      ? ["dashboard.view", "inventory.view", "purchase.view", "sales.view", "sales.manage", "production.view", "gate.view", "gate.manage", "weighbridge.view", "weighbridge.manage"]
       : role.name === SYSTEM_ROLES.MANAGER
         ? PERMISSIONS.filter((k) => !k.startsWith("users.") && k !== "company.manage")
         : PERMISSIONS;
@@ -45,7 +51,7 @@ async function seedCompanyDefaults(tx, companyId, stateCode) {
       isCurrent: true,
     },
   });
-  await tx.branch.create({
+  const headOffice = await tx.branch.create({
     data: {
       companyId,
       name: "Head office",
@@ -54,7 +60,7 @@ async function seedCompanyDefaults(tx, companyId, stateCode) {
     },
   });
   await tx.warehouse.create({
-    data: { companyId, code: "MAIN", name: "Main warehouse", isDefault: true },
+    data: { companyId, code: "MAIN", name: "Main warehouse", isDefault: true, branchId: headOffice.id },
   });
   const perms = await tx.permission.findMany();
   const roleSpecs = [
@@ -71,6 +77,10 @@ async function seedCompanyDefaults(tx, companyId, stateCode) {
         "purchase.view",
         "sales.view",
         "sales.manage",
+        "gate.view",
+        "gate.manage",
+        "weighbridge.view",
+        "weighbridge.manage",
       ],
     },
   ];
@@ -89,9 +99,19 @@ async function seedCompanyDefaults(tx, companyId, stateCode) {
   }
   await tx.uom.createMany({
     data: [
+      // GST Unique Quantity Codes (UQC) — the codes GSTR-1 expects
       { companyId, code: "NOS", name: "Numbers" },
-      { companyId, code: "KG", name: "Kilogram" },
-      { companyId, code: "MTR", name: "Metre" },
+      { companyId, code: "KGS", name: "Kilograms" },
+      { companyId, code: "MTR", name: "Meters" },
+      { companyId, code: "MTS", name: "Metric ton" },
+      { companyId, code: "QTL", name: "Quintal" },
+      { companyId, code: "BAG", name: "Bags" },
+      { companyId, code: "BOX", name: "Box" },
+      { companyId, code: "PCS", name: "Pieces" },
+      { companyId, code: "SET", name: "Sets" },
+      { companyId, code: "LTR", name: "Litres" },
+      { companyId, code: "SQM", name: "Square meters" },
+      { companyId, code: "OTH", name: "Others" },
     ],
   });
   await tx.taxRate.createMany({
@@ -104,26 +124,12 @@ async function seedCompanyDefaults(tx, companyId, stateCode) {
     ],
   });
   for (const docType of Object.values(DOC_TYPES)) {
-    const prefixMap = {
-      PURCHASE_ORDER: "PO",
-      GRN: "GRN",
-      PURCHASE_INVOICE: "PINV",
-      PURCHASE_RETURN: "PRT",
-      QUOTATION: "QT",
-      SALES_ORDER: "SO",
-      SALES_INVOICE: "SINV",
-      SALES_RETURN: "SRT",
-      STOCK_ADJUSTMENT: "ADJ",
-      STOCK_TRANSFER: "TRN",
-      SUPPLIER_PAYMENT: "SPAY",
-      CUSTOMER_PAYMENT: "RPAY",
-    };
     await tx.documentSeries.create({
       data: {
         companyId,
         financialYearId: financialYear.id,
         docType,
-        prefix: `${prefixMap[docType]}/${fy.code}`,
+        prefix: defaultPrefix(docType, fy.code),
         nextNumber: 1,
       },
     });
@@ -143,6 +149,8 @@ export async function register({
   name,
 }) {
   await ensurePermissions();
+  const weak = passwordProblem(password, { email, name });
+  if (weak) throw new AppError(400, "WEAK_PASSWORD", weak);
   const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
   if (existing) throw new AppError(409, "DUPLICATE", "Email already registered");
   const passwordHash = await bcrypt.hash(password, 10);
@@ -176,14 +184,23 @@ export async function register({
     return { user, company };
   });
   await ensureLookups(result.company.id);
+  await ensureAccounts(prisma, result.company.id);
   return result;
 }
 
-export async function login(email, password) {
+export async function login(email, password, ip = "unknown") {
+  assertLoginAllowed(email, ip);
   const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
-  if (!user) throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password");
-  const ok = await bcrypt.compare(password, user.passwordHash);
-  if (!ok) throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password");
+  // Compare against a dummy hash when the user is unknown so timing does not reveal which emails exist.
+  const ok = await bcrypt.compare(password, user?.passwordHash || DUMMY_HASH);
+  if (!user || !ok) {
+    const left = recordLoginFailure(email, ip);
+    throw new AppError(401, "INVALID_CREDENTIALS", left > 0 && left <= 2
+      ? `Invalid email or password (${left} attempt${left === 1 ? "" : "s"} left before a 15-minute lock)`
+      : "Invalid email or password");
+  }
+  if (user.status !== "ACTIVE") throw new AppError(403, "DISABLED", "This user account is disabled. Contact your administrator.");
+  clearLoginFailures(email);
   await prisma.user.update({
     where: { id: user.id },
     data: { lastLoginAt: new Date() },
@@ -221,3 +238,17 @@ export async function me(userId) {
 }
 
 export { seedCompanyDefaults };
+
+export async function changePassword(user, currentPassword, newPassword) {
+  const ok = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!ok) throw new AppError(400, "INVALID", "Current password is incorrect");
+  if (currentPassword === newPassword) throw new AppError(400, "INVALID", "New password must be different from the current one");
+  const weak = passwordProblem(newPassword, { email: user.email, name: user.name });
+  if (weak) throw new AppError(400, "WEAK_PASSWORD", weak);
+  // Tokens issued before this moment stop working (other devices are signed out).
+  const changedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
+  return prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash: await bcrypt.hash(newPassword, 10), passwordChangedAt: changedAt },
+  });
+}

@@ -51,10 +51,8 @@ export function dashboardRoutes(router) {
         }),
       ]);
 
-      const inventoryValue = stocks.reduce(
-        (s, r) => s + Number(r.qtyOnHand) * Number(r.product.purchasePrice),
-        0
-      );
+      // Stock value from the stock ledger (FIFO / weighted average), same as the balance sheet.
+      const inventoryValue = Number((await prisma.stockLedger.aggregate({ where: { companyId }, _sum: { value: true } }))._sum.value || 0);
       const lowStock = products.filter((p) => {
         const qty = p.stocks.reduce((a, b) => a + Number(b.qtyOnHand), 0);
         return qty <= Number(p.reorderLevel);

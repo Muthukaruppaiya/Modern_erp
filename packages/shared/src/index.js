@@ -11,6 +11,10 @@ export const DOC_TYPES = {
   STOCK_TRANSFER: "STOCK_TRANSFER",
   SUPPLIER_PAYMENT: "SUPPLIER_PAYMENT",
   CUSTOMER_PAYMENT: "CUSTOMER_PAYMENT",
+  JOURNAL: "JOURNAL",
+  GATE_ENTRY: "GATE_ENTRY",
+  WEIGH_SLIP: "WEIGH_SLIP",
+  QC_INSPECTION: "QC_INSPECTION",
 };
 
 export const MASTER_SERIES = {
@@ -22,6 +26,7 @@ export const MASTER_SERIES = {
   TICKET: { key: "TICKET", label: "CRM ticket", prefix: "TKT", padding: 4 },
   BOM: { key: "BOM", label: "Bill of materials", prefix: "BOM", padding: 4 },
   WORK_ORDER: { key: "WORK_ORDER", label: "Work order", prefix: "WO", padding: 4 },
+  EMPLOYEE: { key: "EMPLOYEE", label: "Employee code", prefix: "EMP", padding: 4 },
 };
 
 export const DOC_STATUS = {
@@ -61,15 +66,92 @@ export const PERMISSIONS = [
   "inventory.view",
   "inventory.manage",
   "inventory.stock.adjust",
+  "qc.view",
+  "qc.manage",
   "purchase.view",
   "purchase.manage",
+  "purchase.approve",
   "sales.view",
   "sales.manage",
   "crm.view",
   "crm.manage",
   "production.view",
   "production.manage",
+  "finance.view",
+  "finance.manage",
+  "finance.budget",
+  "gate.view",
+  "gate.manage",
+  "gate.office",
+  "weighbridge.view",
+  "weighbridge.manage",
+  "hr.view",
+  "hr.manage",
+  "payroll.manage",
 ];
+
+/** Attendance codes. `paid` = share of the day that is paid. */
+export const ATTENDANCE_CODES = {
+  P: { label: "Present", paid: 1 },
+  A: { label: "Absent", paid: 0 },
+  HD: { label: "Half day", paid: 0.5 },
+  L: { label: "Leave", paid: 1 },
+  HL: { label: "Half-day leave", paid: 1 },
+  OD: { label: "On duty", paid: 1 },
+  WO: { label: "Weekly off", paid: 1 },
+  H: { label: "Holiday", paid: 1 },
+};
+
+/** Statutory rates used by payroll (India). */
+export const PAYROLL_RULES = {
+  PF_RATE: 12,
+  PF_WAGE_CEILING: 15000,
+  ESI_EMPLOYEE_RATE: 0.75,
+  ESI_EMPLOYER_RATE: 3.25,
+  ESI_GROSS_LIMIT: 21000,
+  OT_MULTIPLIER: 2,
+  HOURS_PER_DAY: 8,
+};
+
+/** Purposes that go through office mapping, optional weighment and an auto-created document. */
+export const GATE_FLOW_PURPOSES = ["PURCHASE_RECEIPT", "SALES_DISPATCH"];
+
+/** Weight units a weighbridge net (kg) can convert into: product UOM code → kg per unit. */
+export const WEIGHT_UOMS = { KG: 1, KGS: 1, G: 0.001, GM: 0.001, GMS: 0.001, QTL: 100, MT: 1000, MTS: 1000, TON: 1000, TONNE: 1000, TONNES: 1000 };
+
+/** Human label of where a gate entry is in the purchase/sales workflow. */
+export function gateStageLabel(e) {
+  const sale = e.purpose === "SALES_DISPATCH";
+  if (e.status === "OUT") return "Exited";
+  if (e.status === "CANCELLED") return "Cancelled";
+  switch (e.stage) {
+    case "AT_OFFICE": return sale ? "At office — map sales order" : "At office — map PO";
+    case "FIRST_WEIGH": return sale ? "Weighbridge — empty weight" : "Weighbridge — loaded weight";
+    case "PROCESS":
+      if (e.weighmentRequired) return sale ? "Loading → 2nd weight (loaded)" : "Unloading → 2nd weight (empty)";
+      return sale ? "Loading → office to make invoice" : "Unloading → office to enter GRN";
+    case "READY_FOR_EXIT": return "Ready for gate out";
+    default: return "Inside";
+  }
+}
+
+/** True when the entry may leave the premises. */
+export function gateCanExit(e) {
+  return e.status === "IN" && !["AT_OFFICE", "FIRST_WEIGH", "PROCESS"].includes(e.stage);
+}
+
+/** Why a vehicle/person is at the gate. `refs` = documents that can be linked for that purpose. */
+export const GATE_PURPOSES = {
+  PURCHASE_RECEIPT: { label: "Purchase — material in", party: "supplier", refs: ["PURCHASE_ORDER", "GRN", "PURCHASE_INVOICE"] },
+  SALES_DISPATCH: { label: "Sales — dispatch out", party: "customer", refs: ["SALES_INVOICE", "SALES_ORDER"] },
+  SALES_RETURN: { label: "Sales return — material in", party: "customer", refs: ["SALES_RETURN", "SALES_INVOICE"] },
+  PURCHASE_RETURN: { label: "Purchase return — material out", party: "supplier", refs: ["PURCHASE_RETURN"] },
+  JOB_WORK: { label: "Job work / returnable", party: "any", refs: [] },
+  SERVICE: { label: "Service / contractor", party: "any", refs: [] },
+  VISITOR: { label: "Visitor", party: null, refs: [] },
+  EMPLOYEE: { label: "Employee / staff vehicle", party: null, refs: [] },
+  OTHER: { label: "Other", party: "any", refs: [] },
+};
 
 export const SYSTEM_ROLES = {
   ADMIN: "Admin",
@@ -111,6 +193,9 @@ export const LOOKUP_SETS = [
   { key: "PROJECT", label: "Project", values: v([]) },
   { key: "VEHICLE_TYPE", label: "Vehicle type", values: v(["Regular", "ODC", "Container"]) },
   { key: "EXPORT_TYPE", label: "Export type", values: v(["WPAY", "WOPAY"]) },
+  { key: "GATE", label: "Gate", values: v(["Main gate", "Gate 2"]) },
+  { key: "GATE_VEHICLE_TYPE", label: "Gate vehicle type", values: v(["Truck", "Tempo / LCV", "Container", "Tanker", "Car", "Two-wheeler", "Auto", "On foot"]) },
+  { key: "ID_PROOF", label: "ID proof", values: v(["Aadhaar", "Driving licence", "PAN", "Voter ID", "Company ID", "Passport"]) },
   { key: "INCOTERM", label: "Incoterm", values: v(["EXW", "FOB", "CIF", "CFR", "DDP"]) },
   { key: "INDIAN_STATE", label: "Indian GST state", values: v([
     { value: "01", label: "01 · Jammu & Kashmir" }, { value: "02", label: "02 · Himachal Pradesh" },
@@ -126,6 +211,30 @@ export const LOOKUP_SETS = [
     { value: "37", label: "37 · Andhra Pradesh" }, { value: "97", label: "97 · Other Territory" },
   ]) },
 ];
+
+export const ACCOUNT_TYPES = ["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"];
+
+// Groups drive report placement: "Direct" groups form the trading account (gross profit).
+export const ACCOUNT_GROUPS = {
+  ASSET: ["Cash-in-hand", "Bank Accounts", "Sundry Debtors", "Duties & Taxes (Input)", "Loans & Advances (Asset)", "Deposits (Asset)", "Fixed Assets", "Investments", "Current Assets"],
+  LIABILITY: ["Sundry Creditors", "Duties & Taxes", "Provisions", "Loans (Liability)", "Secured Loans", "Unsecured Loans", "Current Liabilities"],
+  EQUITY: ["Capital Account", "Reserves & Surplus"],
+  INCOME: ["Sales Accounts", "Direct Incomes", "Indirect Incomes"],
+  EXPENSE: ["Purchase Accounts", "Direct Expenses", "Indirect Expenses"],
+};
+
+export const VOUCHER_TYPES = ["JOURNAL", "CONTRA", "PAYMENT", "RECEIPT", "EXPENSE", "OPENING", "SALES", "SALES_RETURN", "PURCHASE", "PURCHASE_RETURN"];
+
+/** Today's date as YYYY-MM-DD in the local timezone (toISOString() gives UTC, which is a day behind in IST before 5:30 AM). */
+export function localToday(d = new Date()) {
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+export function round2(n) {
+  return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+}
 
 export function gstSplit(fromState, toState, taxable, rate) {
   const amount = Number(taxable);
@@ -166,3 +275,79 @@ export function currentIndianFy(date = new Date()) {
   const code = `${year}-${String(year + 1).slice(-2)}`;
   return { code, start, end };
 }
+
+/** Stock tracking modes for products. */
+export const TRACKING_MODES = { NONE: "No batch / serial", BATCH: "Batch (lot) numbers", SERIAL: "Serial number per unit" };
+
+/** Days before expiry at which a batch is flagged "expiring soon". */
+export const EXPIRY_WARN_DAYS = 30;
+
+// ------------------------------------------------------------------ Indian identifiers (validation)
+const GST_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+/** GSTIN check character (15th) per the GSTN checksum algorithm (mod 36, weights 1,2,1,2…). */
+export function gstinCheckChar(first14) {
+  let sum = 0;
+  for (let i = 0; i < 14; i++) {
+    const v = GST_CHARS.indexOf(first14[i]);
+    if (v < 0) return null;
+    const p = v * (i % 2 === 0 ? 1 : 2);
+    sum += Math.floor(p / 36) + (p % 36);
+  }
+  return GST_CHARS[(36 - (sum % 36)) % 36];
+}
+
+/** Valid state code (01–38, 97, 99) + PAN + entity no. + "Z" + correct check digit. */
+export function isValidGstin(g) {
+  const s = String(g || "").toUpperCase().trim();
+  if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(s)) return false;
+  const st = Number(s.slice(0, 2));
+  if (!((st >= 1 && st <= 38) || st === 97 || st === 99)) return false;
+  return gstinCheckChar(s.slice(0, 14)) === s[14];
+}
+
+/** Why a GSTIN is invalid, or null. */
+export function gstinProblem(g) {
+  const s = String(g || "").toUpperCase().trim();
+  if (!s) return null;
+  if (s.length !== 15) return "GSTIN must be 15 characters";
+  if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(s)) return "GSTIN format is 2-digit state code + 10-character PAN + entity number + Z + check digit";
+  if (!isValidGstin(s)) return `GSTIN check digit is wrong (expected ${gstinCheckChar(s.slice(0, 14))} at the end) — please re-check the number`;
+  return null;
+}
+
+/** PAN: 5 letters, 4 digits, 1 letter; 4th letter = holder type. */
+export const PAN_HOLDER_TYPES = { P: "Individual", C: "Company", H: "HUF", F: "Firm / LLP", A: "AOP", T: "Trust", B: "BOI", L: "Local authority", J: "Artificial juridical person", G: "Government" };
+export const isValidPan = (p) => /^[A-Z]{3}[PCHFATBLJG][A-Z]\d{4}[A-Z]$/.test(String(p || "").toUpperCase().trim());
+export const isValidTan = (t) => /^[A-Z]{4}\d{5}[A-Z]$/.test(String(t || "").toUpperCase().trim());
+export const isValidIfsc = (c) => /^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(c || "").toUpperCase().trim());
+export const isValidPincode = (p) => /^[1-9]\d{5}$/.test(String(p || "").trim());
+
+/** Indian phone: 10-digit mobile (starts 6–9) or STD landline (0 + 10 digits), with optional +91. */
+export function normalizeIndianPhone(v) {
+  const raw = String(v || "").trim();
+  if (!raw) return null;
+  let d = raw.replace(/[\s\-().]/g, "");
+  if (d.startsWith("+91")) d = d.slice(3);
+  else if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+  if (/^[6-9]\d{9}$/.test(d)) return `+91 ${d.slice(0, 5)} ${d.slice(5)}`;
+  if (/^0\d{10}$/.test(d)) {
+    // Landline = 0 + STD code (2–4 digits) + number. Keep the split the user typed ("04344-273333");
+    // otherwise split only the 2-digit metro codes we can be sure of, and leave others unsplit.
+    const typed = /^(?:\+91[\s-]*)?(0\d{2,4})[\s-]+([\d\s-]{6,8})$/.exec(raw);
+    if (typed && (typed[1] + typed[2].replace(/\D/g, "")).length === 11) return `${typed[1]}-${typed[2].replace(/\D/g, "")}`;
+    if (/^0(11|20|22|33|40|44|79|80)/.test(d)) return `${d.slice(0, 3)}-${d.slice(3)}`;
+    return d;
+  }
+  return null;
+}
+
+/** GST Unique Quantity Codes (UQC) used on invoices and GSTR-1 HSN summary. */
+export const GST_UQC = {
+  BAG: "Bags", BAL: "Bale", BDL: "Bundles", BKL: "Buckles", BOU: "Billion of units", BOX: "Box", BTL: "Bottles", BUN: "Bunches",
+  CAN: "Cans", CBM: "Cubic meters", CCM: "Cubic centimeters", CMS: "Centimeters", CTN: "Cartons", DOZ: "Dozens", DRM: "Drums",
+  GGK: "Great gross", GMS: "Grammes", GRS: "Gross", GYD: "Gross yards", KGS: "Kilograms", KLR: "Kilolitre", KME: "Kilometre",
+  LTR: "Litres", MLT: "Millilitre", MTR: "Meters", MTS: "Metric ton", NOS: "Numbers", OTH: "Others", PAC: "Packs", PCS: "Pieces",
+  PRS: "Pairs", QTL: "Quintal", ROL: "Rolls", SET: "Sets", SQF: "Square feet", SQM: "Square meters", SQY: "Square yards",
+  TBS: "Tablets", TGM: "Ten gross", THD: "Thousands", TON: "Tonnes", TUB: "Tubes", UGS: "US gallons", UNT: "Units", YDS: "Yards",
+};

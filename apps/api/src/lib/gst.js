@@ -29,15 +29,17 @@ export function computeLines(lines, fromState, toState) {
       lineTotal,
     };
   });
-  const grandTotal = Math.round((subtotal + cgst + sgst + igst) * 100) / 100;
-  return {
-    lines: computed,
-    totals: {
-      subtotal: Math.round(subtotal * 100) / 100,
-      cgst: Math.round(cgst * 100) / 100,
-      sgst: Math.round(sgst * 100) / 100,
-      igst: Math.round(igst * 100) / 100,
-      grandTotal,
-    },
+  // Round each component first so grandTotal always equals the sum of the printed columns.
+  const totals = {
+    subtotal: r2(subtotal),
+    cgst: r2(cgst),
+    sgst: r2(sgst),
+    igst: r2(igst),
   };
+  totals.grandTotal = r2(totals.subtotal + totals.cgst + totals.sgst + totals.igst);
+  return { lines: computed, totals };
+}
+
+function r2(n) {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
 }

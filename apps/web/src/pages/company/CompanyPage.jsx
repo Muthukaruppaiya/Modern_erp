@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../services/api/client.js";
 import { Button, Card, Field, PageHeader, Table, ErrorText, idate } from "../../components/ui.jsx";
+import { PageLoader } from "../../components/Loading.jsx";
 
 export default function CompanyPage() {
   const [company, setCompany] = useState(null);
@@ -19,7 +20,7 @@ export default function CompanyPage() {
     load().catch((e) => setError(e.message));
   }, []);
 
-  if (!company) return <div>Loading…</div>;
+  if (!company) return <PageLoader label="Loading…" />;
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   return (

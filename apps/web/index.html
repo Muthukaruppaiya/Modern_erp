@@ -7,8 +7,64 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
+    <!-- Boot loading screen: plain CSS so it paints before the app's JavaScript arrives. -->
+    <style>
+      #boot-loader {
+        position: fixed; inset: 0; z-index: 9999;
+        display: grid; place-items: center;
+        background:
+          radial-gradient(900px 520px at 10% -10%, rgba(186,230,253,.95), transparent 55%),
+          radial-gradient(800px 520px at 100% 0%, rgba(191,219,254,.85), transparent 50%),
+          linear-gradient(165deg, #eef7ff 0%, #d9ebfb 45%, #cfe4f8 100%);
+        font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+        color: #0f172a;
+        transition: opacity .5s ease, visibility .5s ease;
+      }
+      #boot-loader.hide { opacity: 0; visibility: hidden; }
+      #boot-loader .bl-card { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 36px 44px; }
+      #boot-loader .bl-logo {
+        width: 76px; height: 76px; border-radius: 24px; display: grid; place-items: center;
+        font-size: 30px; font-weight: 800; color: #fff;
+        background: linear-gradient(145deg, #38bdf8, #2563eb);
+        box-shadow: 0 18px 40px rgba(37,99,235,.35), inset 0 1px 0 rgba(255,255,255,.5);
+        animation: bl-pulse 1.8s ease-in-out infinite;
+      }
+      #boot-loader .bl-name { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+      #boot-loader .bl-sub { font-size: 13px; font-weight: 600; color: #5b7390; margin-top: -10px; }
+      #boot-loader .bl-road { position: relative; width: 260px; height: 46px; margin-top: 6px; }
+      #boot-loader .bl-track { position: absolute; left: 0; right: 0; bottom: 6px; height: 6px; border-radius: 6px; background: rgba(37,99,235,.15); overflow: hidden; }
+      #boot-loader .bl-track::after {
+        content: ""; position: absolute; inset: 0; width: 40%; border-radius: 6px;
+        background: linear-gradient(90deg, #38bdf8, #2563eb);
+        animation: bl-bar 1.4s ease-in-out infinite;
+      }
+      #boot-loader .bl-truck { position: absolute; bottom: 12px; left: 0; width: 54px; height: 30px; animation: bl-truck 2.4s ease-in-out infinite; }
+      #boot-loader .bl-status { font-size: 12.5px; color: #5b7390; font-weight: 600; min-height: 1em; }
+      @keyframes bl-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+      @keyframes bl-bar { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+      @keyframes bl-truck { 0% { transform: translateX(0) scaleX(1); } 49% { transform: translateX(206px) scaleX(1); } 50% { transform: translateX(206px) scaleX(-1); } 99% { transform: translateX(0) scaleX(-1); } 100% { transform: translateX(0) scaleX(1); } }
+      @media (prefers-reduced-motion: reduce) { #boot-loader * { animation: none !important; } }
+    </style>
   </head>
   <body>
+    <div id="boot-loader" role="status" aria-live="polite">
+      <div class="bl-card">
+        <div class="bl-logo">N</div>
+        <div class="bl-name">Nexus ERP</div>
+        <div class="bl-sub">Gate · Weighment · Inventory · Finance</div>
+        <div class="bl-road" aria-hidden="true">
+          <svg class="bl-truck" viewBox="0 0 54 30">
+            <rect x="0" y="4" width="34" height="18" rx="3" fill="#2563eb" />
+            <path d="M35 22 V10 Q35 7 38 7 H45 L52 15 V22 Z" fill="#1e3a8a" />
+            <path d="M39 10 H44 L49 15 H39 Z" fill="#bae6fd" />
+            <circle cx="9" cy="24" r="4.5" fill="#1e293b" /><circle cx="26" cy="24" r="4.5" fill="#1e293b" /><circle cx="45" cy="24" r="4.5" fill="#1e293b" />
+            <circle cx="9" cy="24" r="1.8" fill="#94a3b8" /><circle cx="26" cy="24" r="1.8" fill="#94a3b8" /><circle cx="45" cy="24" r="1.8" fill="#94a3b8" />
+          </svg>
+          <div class="bl-track"></div>
+        </div>
+        <div class="bl-status" id="boot-status">Loading your workspace…</div>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

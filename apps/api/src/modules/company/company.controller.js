@@ -3,6 +3,7 @@ import { prisma } from "../../lib/prisma.js";
 import { asyncHandler } from "../../lib/errors.js";
 import { requireAuth, companyScope, requirePermission } from "../../middleware/auth.js";
 import { currentIndianFy } from "@erp/shared";
+import { normalizeIndianFields } from "../../lib/indian.js";
 
 const companySchema = z.object({
   legalName: z.string().min(2),
@@ -38,7 +39,7 @@ export function companyRoutes(router) {
     companyScope,
     requirePermission("company.manage"),
     asyncHandler(async (req, res) => {
-      const body = companySchema.parse(req.body);
+      const body = normalizeIndianFields(companySchema.parse(req.body), { label: "Company" });
       const company = await prisma.company.update({
         where: { id: req.companyId },
         data: body,
@@ -76,6 +77,7 @@ export function companyRoutes(router) {
           isHeadOffice: z.boolean().optional(),
         })
         .parse(req.body);
+      normalizeIndianFields(body, { label: "Branch", hasPan: false });
       const data = await prisma.branch.create({ data: { ...body, companyId: req.companyId } });
       res.status(201).json({ data });
     })
@@ -96,6 +98,7 @@ export function companyRoutes(router) {
           isHeadOffice: z.boolean().optional(),
         })
         .parse(req.body);
+      normalizeIndianFields(body, { label: "Branch", hasPan: false });
       const data = await prisma.branch.update({
         where: { id: req.params.id },
         data: body,

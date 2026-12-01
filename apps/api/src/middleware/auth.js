@@ -31,6 +31,9 @@ export async function requireAuth(req, _res, next) {
     if (!user || user.status !== "ACTIVE") {
       throw new AppError(401, "UNAUTHENTICATED", "Please sign in");
     }
+    if (user.passwordChangedAt && payload.iat * 1000 < user.passwordChangedAt.getTime()) {
+      throw new AppError(401, "UNAUTHENTICATED", "Your password was changed — please sign in again");
+    }
     req.user = user;
     next();
   } catch (err) {
@@ -70,5 +73,13 @@ export function requirePermission(key) {
       return next(new AppError(403, "FORBIDDEN", "You do not have permission for this action"));
     }
     next();
+  };
+}
+
+/** Passes when the user holds any one of the given permissions. */
+export function requireAnyPermission(...keys) {
+  return (req, _res, next) => {
+    if (req.roleName === "Admin" || keys.some((k) => req.permissions?.includes(k))) return next();
+    next(new AppError(403, "FORBIDDEN", "You do not have permission for this action"));
   };
 }

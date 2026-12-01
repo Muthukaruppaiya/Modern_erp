@@ -6,6 +6,7 @@ import { Icon } from "../../components/Icons.jsx";
 import { FormWorkspace, SectionCard } from "../../forms/FormLayout.jsx";
 import { MagneticCard } from "../../components/Interactive.jsx";
 import { useBundle } from "../../hooks/useBundle.js";
+import { PageLoader } from "../../components/Loading.jsx";
 
 function ListSelect({ listKey, value, onChange, allowEmpty }) {
   const { bundle } = useBundle();
@@ -90,7 +91,7 @@ export function LeadHistoryPage() {
     setRow(r.data);
   }
   useEffect(() => { load().catch((e) => setError(e.message)); }, [id]);
-  if (!row) return <div className="page-sub">Loading lead…</div>;
+  if (!row) return <PageLoader label="Loading lead…" />;
   return (
     <div>
       <PageHeader title={`${row.number} · ${row.name}`} subtitle={row.companyName || row.source} actions={<Link to="/crm/leads" className="pill">All leads</Link>} />
@@ -188,7 +189,7 @@ export function OpportunityHistoryPage() {
   const { id } = useParams();
   const [row, setRow] = useState(null);
   useEffect(() => { api(`/crm/opportunities/${id}`).then((r) => setRow(r.data)); }, [id]);
-  if (!row) return <div className="page-sub">Loading…</div>;
+  if (!row) return <PageLoader label="Loading…" />;
   return (
     <div>
       <PageHeader title={`${row.number} · ${row.title}`} subtitle={row.stage} actions={<Link to="/crm/opportunities" className="pill">Back</Link>} />
@@ -266,7 +267,7 @@ export function TicketHistoryPage() {
   const { id } = useParams();
   const [row, setRow] = useState(null);
   useEffect(() => { api(`/crm/tickets/${id}`).then((r) => setRow(r.data)); }, [id]);
-  if (!row) return <div className="page-sub">Loading…</div>;
+  if (!row) return <PageLoader label="Loading…" />;
   return (
     <div>
       <PageHeader title={`${row.number} · ${row.subject}`} subtitle={`${row.priority} · ${row.status}`} actions={<Link to="/crm/tickets" className="pill">Back</Link>} />

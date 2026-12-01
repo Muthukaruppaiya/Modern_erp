@@ -5,11 +5,19 @@ import { FormWorkspace, SectionCard, renderField } from "../../forms/FormLayout.
 import { PRODUCT_CORE, PRODUCT_SECTIONS, flattenSections, splitCoreExtra } from "../../forms/catalog.js";
 import { useBundle } from "../../hooks/useBundle.js";
 
+/** "Moisture | < 2%" lines → [{ name, spec }] */
+export function parseQcParams(text) {
+  return String(text || "").split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l) => {
+    const [name, ...rest] = l.split("|");
+    return { name: name.trim().slice(0, 80), spec: rest.join("|").trim().slice(0, 200) };
+  }).filter((p) => p.name);
+}
+
 export default function ProductFormPage() {
   const navigate = useNavigate();
   const { bundle, error: bundleError } = useBundle();
   const lookups = bundle;
-  const [form, setForm] = useState(() => flattenSections(PRODUCT_SECTIONS, { type: "GOODS", isActive: "true" }));
+  const [form, setForm] = useState(() => flattenSections(PRODUCT_SECTIONS, { type: "GOODS", isActive: "true", trackingMode: "NONE", hasExpiry: "false", qcRequired: "false" }));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -19,7 +27,6 @@ export default function ProductFormPage() {
       ...f,
       uomId: f.uomId || bundle.uoms[0]?.id || "",
       taxRateId: f.taxRateId || bundle.taxes.find((x) => Number(x.rate) === 18)?.id || bundle.taxes[0]?.id || "",
-      categoryId: f.categoryId || bundle.cats[0]?.id || "",
       defaultWarehouse: f.defaultWarehouse || bundle.warehouses.find((w) => w.isDefault)?.id || bundle.warehouses[0]?.id || "",
     }));
   }, [bundle]);
@@ -39,6 +46,11 @@ export default function ProductFormPage() {
           reorderLevel: Number(core.reorderLevel || 0),
           isActive: String(core.isActive) !== "false",
           categoryId: core.categoryId || null,
+          trackingMode: core.trackingMode || "NONE",
+          hasExpiry: String(core.hasExpiry) === "true",
+          qcRequired: String(core.qcRequired) === "true",
+          shelfLifeDays: core.shelfLifeDays ? Number(core.shelfLifeDays) : null,
+          qcParams: parseQcParams(core.qcParams),
           extra,
         },
       });

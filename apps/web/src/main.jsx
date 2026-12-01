@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import "./index.css";
 import { AuthProvider } from "./context/AuthContext.jsx";
+import { FeedbackProvider } from "./components/Feedback.jsx";
 import Protected from "./app/Protected.jsx";
 import AppShell from "./layouts/AppShell.jsx";
 import LoginPage from "./pages/auth/LoginPage.jsx";
@@ -34,6 +35,18 @@ import {
 import SettingsPage from "./pages/settings/SettingsPage.jsx";
 import NumberingPage from "./pages/settings/NumberingPage.jsx";
 import LookupsPage from "./pages/settings/LookupsPage.jsx";
+import ImportPage from "./pages/settings/ImportPage.jsx";
+import PreferencesPage from "./pages/settings/PreferencesPage.jsx";
+import AccountPage from "./pages/settings/AccountPage.jsx";
+import ApprovalsPage from "./pages/trade/ApprovalsPage.jsx";
+import PrintDocumentPage from "./pages/shared/PrintDocumentPage.jsx";
+import AnalyticsPage from "./pages/dashboard/AnalyticsPage.jsx";
+import { BatchesPage, ValuationPage, TracePage } from "./pages/inventory/LotPages.jsx";
+import { QcQueuePage, QcInspectionPage, QcReportPage } from "./pages/qc/QcPages.jsx";
+import {
+  CostCentresPage, CostCentrePlPage, BranchPlPage, BudgetsPage, BudgetFormPage, BudgetReportPage,
+  TdsSectionsPage, TdsRegisterPage, TcsRegisterPage,
+} from "./pages/finance/PlanningPages.jsx";
 import {
   LeadsPage, LeadFormPage, LeadHistoryPage,
   OpportunitiesPage, OpportunityFormPage, OpportunityHistoryPage,
@@ -43,6 +56,17 @@ import {
   ProductionHomePage, BomsPage, BomFormPage, BomHistoryPage,
   WorkOrdersPage, WorkOrderFormPage, WorkOrderHistoryPage,
 } from "./pages/production/ProductionPages.jsx";
+import {
+  FinanceHomePage, AccountsPage, AccountFormPage, JournalsPage, JournalFormPage, JournalViewPage,
+  ExpensesPage, ExpenseFormPage, LedgerPage, CashBankBookPage, PartyLedgerPage, DayBookPage,
+  TrialBalancePage, ProfitLossPage, BalanceSheetPage, AgingPage, GstSummaryPage, BankReconciliationPage,
+} from "./pages/finance/FinancePages.jsx";
+import { GateHomePage, GateInPage, GateRegisterPage, GateEntryPage } from "./pages/gate/GatePages.jsx";
+import { OfficeDeskPage, OfficeMapPage, WeighSlipPage } from "./pages/gate/GateWorkflowPages.jsx";
+import { WeighmentHomePage, FirstWeightPage, SecondWeightPage, WeighmentReportsPage } from "./pages/weighment/WeighmentPages.jsx";
+import { HrHomePage, EmployeesPage, EmployeeFormPage, EmployeeProfilePage } from "./pages/hr/HrPages.jsx";
+import { AttendancePage, AttendanceRegisterPage, LeavesPage, HolidaysPage } from "./pages/hr/HrTimePages.jsx";
+import { PayrollRunsPage, PayrollRunPage, PayslipPage, HrReportsPage } from "./pages/hr/PayrollPages.jsx";
 
 function master(title, subtitle, path, fields, columns) {
   return {
@@ -59,13 +83,36 @@ const wh = master("Warehouses", "Stock locations under the company.", "/inventor
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
+    <FeedbackProvider>
     <AuthProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route element={<Protected />}>
+            <Route path="/print/:kind/:id" element={<PrintDocumentPage />} />
             <Route element={<AppShell />}>
+              <Route path="/analytics" element={<AnalyticsPage />} />
+              <Route path="/inventory/batches" element={<BatchesPage />} />
+              <Route path="/inventory/valuation" element={<ValuationPage />} />
+              <Route path="/inventory/trace" element={<TracePage />} />
+              <Route path="/qc" element={<QcQueuePage />} />
+              <Route path="/qc/report" element={<QcReportPage />} />
+              <Route path="/qc/:id" element={<QcInspectionPage />} />
+              <Route path="/finance/cost-centres" element={<CostCentresPage />} />
+              <Route path="/finance/reports/cost-centres" element={<CostCentrePlPage />} />
+              <Route path="/finance/reports/branch-pl" element={<BranchPlPage />} />
+              <Route path="/finance/budgets" element={<BudgetsPage />} />
+              <Route path="/finance/budgets/new" element={<BudgetFormPage />} />
+              <Route path="/finance/budgets/:id/edit" element={<BudgetFormPage />} />
+              <Route path="/finance/budgets/:id" element={<BudgetReportPage />} />
+              <Route path="/finance/tds-sections" element={<TdsSectionsPage />} />
+              <Route path="/finance/tds-register" element={<TdsRegisterPage />} />
+              <Route path="/finance/tcs-register" element={<TcsRegisterPage />} />
+              <Route path="/settings/import" element={<ImportPage />} />
+              <Route path="/settings/preferences" element={<PreferencesPage />} />
+              <Route path="/account" element={<AccountPage />} />
+              <Route path="/purchase/approvals" element={<ApprovalsPage />} />
               <Route path="/" element={<DashboardPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/settings/numbering" element={<NumberingPage />} />
@@ -86,6 +133,52 @@ ReactDOM.createRoot(document.getElementById("root")).render(
               <Route path="/production/work-orders/new" element={<WorkOrderFormPage />} />
               <Route path="/production/work-orders/:id" element={<WorkOrderHistoryPage />} />
               <Route path="/production/work-orders" element={<WorkOrdersPage />} />
+              <Route path="/gate" element={<GateHomePage />} />
+              <Route path="/gate/in" element={<GateInPage />} />
+              <Route path="/gate/entries/:id/edit" element={<GateInPage />} />
+              <Route path="/gate/entries/:id/office" element={<OfficeMapPage />} />
+              <Route path="/gate/entries/:id/slip" element={<WeighSlipPage />} />
+              <Route path="/hr" element={<HrHomePage />} />
+              <Route path="/hr/employees/new" element={<EmployeeFormPage />} />
+              <Route path="/hr/employees/:id/edit" element={<EmployeeFormPage />} />
+              <Route path="/hr/employees/:id" element={<EmployeeProfilePage />} />
+              <Route path="/hr/employees" element={<EmployeesPage />} />
+              <Route path="/hr/attendance/register" element={<AttendanceRegisterPage />} />
+              <Route path="/hr/attendance" element={<AttendancePage />} />
+              <Route path="/hr/leaves" element={<LeavesPage />} />
+              <Route path="/hr/holidays" element={<HolidaysPage />} />
+              <Route path="/hr/payroll/:id/payslip/:employeeId" element={<PayslipPage />} />
+              <Route path="/hr/payroll/:id" element={<PayrollRunPage />} />
+              <Route path="/hr/payroll" element={<PayrollRunsPage />} />
+              <Route path="/hr/reports" element={<HrReportsPage />} />
+              <Route path="/weighment" element={<WeighmentHomePage />} />
+              <Route path="/weighment/first" element={<FirstWeightPage />} />
+              <Route path="/weighment/second" element={<SecondWeightPage />} />
+              <Route path="/weighment/reports" element={<WeighmentReportsPage />} />
+              <Route path="/weighment/slip/:id" element={<WeighSlipPage />} />
+              <Route path="/gate/office" element={<OfficeDeskPage />} />
+              <Route path="/gate/weighbridge" element={<Navigate to="/weighment" replace />} />
+              <Route path="/gate/entries/:id" element={<GateEntryPage />} />
+              <Route path="/gate/entries" element={<GateRegisterPage />} />
+              <Route path="/finance" element={<FinanceHomePage />} />
+              <Route path="/finance/accounts/new" element={<AccountFormPage />} />
+              <Route path="/finance/accounts/:id/edit" element={<AccountFormPage />} />
+              <Route path="/finance/accounts" element={<AccountsPage />} />
+              <Route path="/finance/journals/new" element={<JournalFormPage />} />
+              <Route path="/finance/journals/:id" element={<JournalViewPage />} />
+              <Route path="/finance/journals" element={<JournalsPage />} />
+              <Route path="/finance/expenses/new" element={<ExpenseFormPage />} />
+              <Route path="/finance/expenses" element={<ExpensesPage />} />
+              <Route path="/finance/ledger" element={<LedgerPage />} />
+              <Route path="/finance/cash-bank" element={<CashBankBookPage />} />
+              <Route path="/finance/party-ledger" element={<PartyLedgerPage />} />
+              <Route path="/finance/day-book" element={<DayBookPage />} />
+              <Route path="/finance/trial-balance" element={<TrialBalancePage />} />
+              <Route path="/finance/profit-loss" element={<ProfitLossPage />} />
+              <Route path="/finance/balance-sheet" element={<BalanceSheetPage />} />
+              <Route path="/finance/aging/:kind" element={<AgingPage />} />
+              <Route path="/finance/gst-summary" element={<GstSummaryPage />} />
+              <Route path="/finance/bank-reconciliation" element={<BankReconciliationPage />} />
               <Route path="/company" element={<Navigate to="/company/profile" replace />} />
               <Route path="/company/profile" element={<CompanyProfilePage />} />
               <Route path="/company/branches" element={<BranchesPage />} />
@@ -158,5 +251,6 @@ ReactDOM.createRoot(document.getElementById("root")).render(
         </Routes>
       </BrowserRouter>
     </AuthProvider>
+    </FeedbackProvider>
   </React.StrictMode>
 );

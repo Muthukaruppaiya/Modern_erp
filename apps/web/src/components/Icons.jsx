@@ -134,6 +134,83 @@ export function Icon({ name, size = 18 }) {
       </svg>
     );
   }
+  if (name === "download") {
+    return (
+      <svg {...common}>
+        <path d="M12 4v11M7 10.5l5 5 5-5" />
+        <path d="M4 19.5h16" />
+      </svg>
+    );
+  }
+  if (name === "upload") {
+    return (
+      <svg {...common}>
+        <path d="M12 16V5M7 9.5l5-5 5 5" />
+        <path d="M4 19.5h16" />
+      </svg>
+    );
+  }
+  if (name === "printer") {
+    return (
+      <svg {...common}>
+        <path d="M7 9V4h10v5" />
+        <rect x="3.5" y="9" width="17" height="8" rx="2" />
+        <path d="M7 14h10v6H7z" />
+      </svg>
+    );
+  }
+  if (name === "shield") {
+    return (
+      <svg {...common}>
+        <path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z" />
+        <path d="M9 12l2 2 4-4" />
+      </svg>
+    );
+  }
+  if (name === "chart") {
+    return (
+      <svg {...common}>
+        <path d="M4 20V4M4 20h16" />
+        <path d="M8 16v-4M12 16V8M16 16v-6" />
+      </svg>
+    );
+  }
+  if (name === "people") {
+    return (
+      <svg {...common}>
+        <circle cx="9" cy="8" r="3.2" />
+        <path d="M3 20v-1.2A4.8 4.8 0 0 1 7.8 14h2.4a4.8 4.8 0 0 1 4.8 4.8V20" />
+        <path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M21 20v-1.2a4.8 4.8 0 0 0-3.5-4.6" />
+      </svg>
+    );
+  }
+  if (name === "scale") {
+    return (
+      <svg {...common}>
+        <path d="M12 3v18M7 21h10" />
+        <path d="M5 7h14" />
+        <path d="M5 7l-3 7a3 3 0 0 0 6 0L5 7zM19 7l-3 7a3 3 0 0 0 6 0l-3-7z" />
+      </svg>
+    );
+  }
+  if (name === "gate") {
+    return (
+      <svg {...common}>
+        <path d="M3 21V8l9-5 9 5v13" />
+        <path d="M7 21v-9h10v9" />
+        <path d="M10 12v9M14 12v9" />
+      </svg>
+    );
+  }
+  if (name === "ledger") {
+    return (
+      <svg {...common}>
+        <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z" />
+        <path d="M5 17a3 3 0 0 1 3-3h11" />
+        <path d="M9 8h6M9 11h4" />
+      </svg>
+    );
+  }
   if (name === "settings") {
     return (
       <svg {...common}>

@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
 import { asyncHandler, AppError } from "../../lib/errors.js";
-import { requireAuth, companyScope, requirePermission } from "../../middleware/auth.js";
+import { requireAuth, requireAnyPermission, companyScope, requirePermission } from "../../middleware/auth.js";
 import { paginated, parsePage } from "../../lib/pagination.js";
 import { nextMasterNumber } from "../../lib/numbering.js";
+import { normalizeIndianFields } from "../../lib/indian.js";
 
 const partySchema = z.object({
   name: z.string().min(1),
@@ -20,6 +21,7 @@ const partySchema = z.object({
   paymentTermsDays: z.number().int().nonnegative().optional(),
   extra: z.record(z.string(), z.any()).optional(),
   code: z.string().optional(),
+  tdsSectionId: z.string().uuid().optional().nullable(),
 });
 
 export function partyRoutes(router) {
@@ -50,8 +52,9 @@ export function partyRoutes(router) {
     "/parties",
     requireAuth,
     companyScope,
+    requireAnyPermission("sales.manage", "purchase.manage"),
     asyncHandler(async (req, res) => {
-      const body = partySchema.parse(req.body);
+      const body = normalizeIndianFields(partySchema.parse(req.body));
       if (!body.isCustomer && !body.isSupplier) {
         throw new AppError(400, "INVALID", "Party must be a customer and/or supplier");
       }
@@ -79,8 +82,9 @@ export function partyRoutes(router) {
     "/parties/:id",
     requireAuth,
     companyScope,
+    requireAnyPermission("sales.manage", "purchase.manage"),
     asyncHandler(async (req, res) => {
-      const body = partySchema.parse(req.body);
+      const body = normalizeIndianFields(partySchema.parse(req.body));
       const existing = await prisma.party.findFirst({ where: { id: req.params.id, companyId: req.companyId } });
       if (!existing) throw new AppError(404, "NOT_FOUND", "Party not found");
       const data = await prisma.party.update({ where: { id: existing.id }, data: body });

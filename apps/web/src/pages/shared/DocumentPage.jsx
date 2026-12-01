@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../services/api/client.js";
+import { confirmDialog } from "../../components/Feedback.jsx";
 import { Button, ErrorText, PageHeader, Status, Table, Toolbar, idate, inr } from "../../components/ui.jsx";
 import { Icon } from "../../components/Icons.jsx";
 
@@ -67,6 +68,9 @@ export default function DocumentPage({
           { key: "party", label: "Party", render: (r) => r.party?.name },
           { key: "date", label: "Date", render: (r) => idate(r.date) },
           { key: "grandTotal", label: "Amount", render: (r) => inr(r.grandTotal ?? r.amount) },
+          ...(rows.some((r) => r.paidAmount != null)
+            ? [{ key: "balance", label: "Balance due", render: (r) => (r.status === "CONFIRMED" ? inr(Number(r.grandTotal) - Number(r.paidAmount)) : "—") }]
+            : []),
           { key: "cgst", label: "CGST", render: (r) => (r.cgst != null ? inr(r.cgst) : "—") },
           { key: "sgst", label: "SGST", render: (r) => (r.sgst != null ? inr(r.sgst) : "—") },
           { key: "igst", label: "IGST", render: (r) => (r.igst != null ? inr(r.igst) : "—") },
@@ -79,7 +83,7 @@ export default function DocumentPage({
                 <Button
                   onClick={async (e) => {
                     e.stopPropagation();
-                    if (!window.confirm("Confirm this document? Stock will post if applicable.")) return;
+                    if (!(await confirmDialog({ title: `Confirm ${r.number}?`, message: "Stock and ledger entries are posted on confirmation.", confirmText: "Confirm" }))) return;
                     try {
                       await api(`${path}/${r.id}/confirm`, { method: "POST" });
                       await load();
@@ -96,7 +100,7 @@ export default function DocumentPage({
                   className="!text-[var(--card-ink)]"
                   onClick={async (e) => {
                     e.stopPropagation();
-                    if (!window.confirm("Cancel this document?")) return;
+                    if (!(await confirmDialog({ title: `Cancel ${r.number}?`, message: "Any stock and ledger postings will be reversed. This cannot be undone.", tone: "danger", confirmText: "Cancel document", cancelText: "Keep" }))) return;
                     try {
                       await api(`${path}/${r.id}/cancel`, { method: "POST" });
                       await load();

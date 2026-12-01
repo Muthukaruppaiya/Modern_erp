@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../services/api/client.js";
 import { Button, Card, ErrorText, Field, PageHeader, Table, idate } from "../../components/ui.jsx";
+import { PageLoader } from "../../components/Loading.jsx";
 
 export function CompanyProfilePage() {
   const [form, setForm] = useState(null);
@@ -10,7 +11,7 @@ export function CompanyProfilePage() {
     setForm(data);
   }
   useEffect(() => { load().catch((e) => setError(e.message)); }, []);
-  if (!form) return <div className="text-slate-500">Loading profile…</div>;
+  if (!form) return <PageLoader label="Loading profile…" />;
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   return (
     <div>
