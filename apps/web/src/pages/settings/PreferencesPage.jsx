@@ -5,6 +5,7 @@ import { PageLoader } from "../../components/Loading.jsx";
 import { toast } from "../../components/Feedback.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { serialSupported } from "../../services/weighbridge.js";
+import { PrLevelsEditor } from "../purchase/SourcingPages.jsx";
 
 const BAUDS = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200];
 
@@ -34,7 +35,7 @@ export default function PreferencesPage() {
     try {
       const body = {
         print: s.print,
-        approval: { poLimit: Number(s.approval.poLimit || 0) },
+        approval: { poLimit: Number(s.approval.poLimit || 0), prLevels: s.approval.prLevels },
         inventory: { valuation: s.inventory.valuation, expiryWarnDays: Number(s.inventory.expiryWarnDays || 30) },
         weighbridge: { baudRate: Number(s.weighbridge.baudRate), pattern: s.weighbridge.pattern || "" },
       };
@@ -90,6 +91,12 @@ export default function PreferencesPage() {
             <Field label="Approval needed above (₹)">
               <input type="number" min="0" step="1000" value={s.approval.poLimit} onChange={set("approval", "poLimit")} />
             </Field>
+          </Card>
+
+          <Card>
+            <h2 className="font-bold mb-1">Purchase request approvals</h2>
+            <p className="text-sm text-[var(--card-muted)] mb-3">Each request goes through the levels whose amount it reaches, in order.</p>
+            <PrLevelsEditor value={s.approval.prLevels} disabled={!canEdit} onChange={(v) => setS({ ...s, approval: { ...s.approval, prLevels: v } })} />
           </Card>
 
           <Card>

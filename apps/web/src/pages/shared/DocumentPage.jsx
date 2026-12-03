@@ -75,6 +75,9 @@ export default function DocumentPage({
           { key: "sgst", label: "SGST", render: (r) => (r.sgst != null ? inr(r.sgst) : "—") },
           { key: "igst", label: "IGST", render: (r) => (r.igst != null ? inr(r.igst) : "—") },
           { key: "status", label: "Status", render: (r) => <Status value={r.status} /> },
+          ...(path === "/sales/quotations"
+            ? [{ key: "response", label: "Customer", render: (r) => (r.response ? <Status value={{ ACCEPTED: "ACCEPTED", CHANGES: "CHANGES ASKED", DECLINED: "DECLINED" }[r.response]} /> : r.viewedAt ? <span className="text-xs">Viewed {idate(r.viewedAt)}</span> : r.sentAt ? <span className="text-xs opacity-70">Sent {idate(r.sentAt)}</span> : <span className="text-xs opacity-50">Not sent</span>) }]
+            : []),
           {
             key: "actions",
             label: "",

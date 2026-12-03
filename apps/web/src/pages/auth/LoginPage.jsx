@@ -40,9 +40,9 @@ export default function LoginPage() {
       </div>
       <div className="relative z-10 min-h-screen flex items-center justify-center p-6">
         <div className="glass-card w-full max-w-md p-8">
-          <div className="brand-mark h-11 w-11 rounded-2xl bg-gradient-to-br from-sky-300/90 to-blue-500/80 text-white grid place-items-center font-extrabold mb-4">N</div>
+          <div className="brand-mark h-11 w-11 rounded-2xl bg-gradient-to-br from-sky-300/90 to-blue-500/80 text-white grid place-items-center font-extrabold mb-4">G</div>
           <h1 className="text-2xl font-semibold text-[var(--card-ink)] tracking-tight">Welcome back</h1>
-          <p className="text-sm text-[var(--card-muted)] mb-6">Nexus ERP · Indian GST workspace</p>
+          <p className="text-sm text-[var(--card-muted)] mb-6">Gypsy ERP · Indian GST workspace</p>
           <ErrorText error={error} />
           <form onSubmit={submit} className="space-y-3">
             <Field label="Email"><input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required /></Field>

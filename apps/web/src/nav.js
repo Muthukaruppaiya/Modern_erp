@@ -12,6 +12,7 @@ const MODULES = [
     items: [
       { id: "dash", label: "Overview", to: "/", perm: "dashboard.view", icon: "grid" },
       { id: "analytics", label: "Analytics", to: "/analytics", perm: "dashboard.view", icon: "chart" },
+      { id: "reports", label: "Reports", to: "/reports", perm: ["finance.view", "inventory.view", "sales.view", "purchase.view", "hr.view"], icon: "ledger" },
     ],
   },
   {
@@ -45,7 +46,7 @@ const MODULES = [
       },
       {
         id: "inventory", label: "Inventory", perm: "inventory.view", icon: "box", to: "/inventory/products", base: ["/inventory"],
-        actions: [{ label: "New product", to: "/inventory/products/new" }, { label: "Import", to: "/settings/import?type=products" }],
+        actions: [{ label: "New product", to: "/inventory/products/new" }, { label: "Adjustment", to: "/inventory/adjustments/new" }, { label: "Transfer", to: "/inventory/transfers/new" }],
         groups: [
           { label: "Items", items: [{ label: "Products", to: "/inventory/products" }] },
           { label: "Stock", items: [
@@ -53,6 +54,7 @@ const MODULES = [
             { label: "Low stock", to: "/inventory/low-stock" },
             { label: "Adjustments", to: "/inventory/adjustments" },
             { label: "Transfers", to: "/inventory/transfers" },
+            { label: "Storage bins & racks", to: "/inventory/bins", desc: "Locations for spares & stock" },
           ] },
           { label: "Batches & value", items: [
             { label: "Batches & expiry", to: "/inventory/batches", desc: "Expiring, expired, QC hold" },
@@ -74,17 +76,25 @@ const MODULES = [
       },
       {
         id: "qc", label: "Quality", perm: "qc.view", icon: "shield", to: "/qc", base: ["/qc"],
+        actions: [{ label: "New QC form", to: "/qc/forms/new" }],
         groups: [
           { label: "Inspection", items: [
             { label: "QC queue", to: "/qc", desc: "GRN & production lots waiting" },
             { label: "Quality scorecard", to: "/qc/report", desc: "Pass rate by supplier / item" },
           ] },
+          { label: "Setup", items: [
+            { label: "QC forms", to: "/qc/forms", desc: "Parameters, ranges, deductions" },
+          ] },
         ],
       },
       {
-        id: "purchase", label: "Purchase", perm: "purchase.view", icon: "cart", to: "/purchase/invoices", base: ["/purchase"],
-        actions: [{ label: "New PO", to: "/purchase/orders/new" }, { label: "New bill", to: "/purchase/invoices/new" }],
+        id: "purchase", label: "Purchase", perm: ["purchase.view", "purchase.request"], icon: "cart", to: "/purchase/invoices", base: ["/purchase"],
+        actions: [{ label: "New request", to: "/purchase/requests/new" }, { label: "New PO", to: "/purchase/orders/new" }, { label: "New bill", to: "/purchase/invoices/new" }],
         groups: [
+          { label: "Requests & sourcing", items: [
+            { label: "Purchase requests", to: "/purchase/requests", desc: "Raise, approve (2–3 levels)" },
+            { label: "RFQs & quotations", to: "/purchase/rfqs", desc: "Ask suppliers, compare, award" },
+          ] },
           { label: "Buying", items: [
             { label: "Suppliers", to: "/purchase/suppliers" },
             { label: "Purchase orders", to: "/purchase/orders" },

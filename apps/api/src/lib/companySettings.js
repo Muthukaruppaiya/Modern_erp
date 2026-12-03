@@ -14,6 +14,12 @@ export const DEFAULT_SETTINGS = {
   },
   approval: {
     poLimit: 0,          // POs above this amount need approval (0 = off)
+    // Purchase-request approval levels. A level applies when the PR's estimated value ≥ minAmount.
+    prLevels: [
+      { level: 1, name: "Department head", minAmount: 0 },
+      { level: 2, name: "Purchase manager", minAmount: 0 },
+      { level: 3, name: "Director / MD", minAmount: 100000 },
+    ],
   },
   inventory: {
     valuation: "FIFO",   // FIFO | AVERAGE (weighted average)

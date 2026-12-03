@@ -9,7 +9,7 @@ import AppShell from "./layouts/AppShell.jsx";
 import LoginPage from "./pages/auth/LoginPage.jsx";
 import RegisterPage from "./pages/auth/RegisterPage.jsx";
 import DashboardPage from "./pages/dashboard/DashboardPage.jsx";
-import { CompanyProfilePage, BranchesPage, FinancialYearsPage } from "./pages/company/CompanyPages.jsx";
+import { CompanyProfilePage, BranchesPage, BranchFormPage, FinancialYearsPage } from "./pages/company/CompanyPages.jsx";
 import { UsersListPage, RolesPage, UserFormPage, UserHistoryPage } from "./pages/users/UsersPages.jsx";
 import ProductsPage from "./pages/inventory/ProductsPage.jsx";
 import ProductFormPage from "./pages/inventory/ProductFormPage.jsx";
@@ -17,7 +17,7 @@ import ProductHistoryPage from "./pages/inventory/ProductHistoryPage.jsx";
 import SimpleMasterPage from "./pages/shared/SimpleMasterPage.jsx";
 import MasterFormPage from "./pages/shared/MasterFormPage.jsx";
 import MasterHistoryPage from "./pages/shared/MasterHistoryPage.jsx";
-import { StockOnHandPage, LowStockPage, AdjustmentsPage, TransfersPage } from "./pages/inventory/StockPages.jsx";
+import { StockOnHandPage, LowStockPage, AdjustmentsPage, TransfersPage, AdjustmentFormPage, AdjustmentViewPage, TransferFormPage, TransferViewPage, BinsPage, BinFormPage } from "./pages/inventory/StockPages.jsx";
 import {
   SuppliersPage, NewSupplierPage, SupplierHistoryPage,
   CustomersPage, NewCustomerPage, CustomerHistoryPage,
@@ -40,11 +40,19 @@ import PreferencesPage from "./pages/settings/PreferencesPage.jsx";
 import AccountPage from "./pages/settings/AccountPage.jsx";
 import ApprovalsPage from "./pages/trade/ApprovalsPage.jsx";
 import PrintDocumentPage from "./pages/shared/PrintDocumentPage.jsx";
+import { CustomerQuotePage } from "./pages/sales/QuotationShare.jsx";
+import {
+  ReportsHomePage, StockSummaryPage, StockLedgerReportPage, StockByWarehousePage, StockAgeingPage, NonMovingPage,
+  TradeRegisterPage, HsnSummaryPage, ItemProfitPage, CashFlowPage, ExpenseAnalysisPage,
+} from "./pages/reports/ReportsPages.jsx";
+import {
+  PurchaseRequestsPage, PrFormPage, PrViewPage, RfqListPage, RfqNewPage, RfqViewPage, RfqPrintPage, SupplierQuotePage, DirectPoPage,
+} from "./pages/purchase/SourcingPages.jsx";
 import AnalyticsPage from "./pages/dashboard/AnalyticsPage.jsx";
 import { BatchesPage, ValuationPage, TracePage } from "./pages/inventory/LotPages.jsx";
-import { QcQueuePage, QcInspectionPage, QcReportPage } from "./pages/qc/QcPages.jsx";
+import { QcQueuePage, QcInspectionPage, QcReportPage, QcFormsPage, QcFormEditorPage } from "./pages/qc/QcPages.jsx";
 import {
-  CostCentresPage, CostCentrePlPage, BranchPlPage, BudgetsPage, BudgetFormPage, BudgetReportPage,
+  CostCentresPage, CostCentreFormPage, CostCentrePlPage, BranchPlPage, BudgetsPage, BudgetFormPage, BudgetReportPage,
   TdsSectionsPage, TdsRegisterPage, TcsRegisterPage,
 } from "./pages/finance/PlanningPages.jsx";
 import {
@@ -65,7 +73,7 @@ import { GateHomePage, GateInPage, GateRegisterPage, GateEntryPage } from "./pag
 import { OfficeDeskPage, OfficeMapPage, WeighSlipPage } from "./pages/gate/GateWorkflowPages.jsx";
 import { WeighmentHomePage, FirstWeightPage, SecondWeightPage, WeighmentReportsPage } from "./pages/weighment/WeighmentPages.jsx";
 import { HrHomePage, EmployeesPage, EmployeeFormPage, EmployeeProfilePage } from "./pages/hr/HrPages.jsx";
-import { AttendancePage, AttendanceRegisterPage, LeavesPage, HolidaysPage } from "./pages/hr/HrTimePages.jsx";
+import { AttendancePage, AttendanceRegisterPage, LeavesPage, HolidaysPage, HolidayFormPage, LeaveApplyPage } from "./pages/hr/HrTimePages.jsx";
 import { PayrollRunsPage, PayrollRunPage, PayslipPage, HrReportsPage } from "./pages/hr/PayrollPages.jsx";
 
 function master(title, subtitle, path, fields, columns) {
@@ -89,15 +97,42 @@ ReactDOM.createRoot(document.getElementById("root")).render(
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/quote/:token" element={<SupplierQuotePage />} />
+          <Route path="/q/:token" element={<CustomerQuotePage />} />
           <Route element={<Protected />}>
             <Route path="/print/:kind/:id" element={<PrintDocumentPage />} />
+            <Route path="/rfq-print/:id/:sid" element={<RfqPrintPage />} />
             <Route element={<AppShell />}>
               <Route path="/analytics" element={<AnalyticsPage />} />
+              <Route path="/reports" element={<ReportsHomePage />} />
+              <Route path="/reports/stock-summary" element={<StockSummaryPage />} />
+              <Route path="/reports/stock-ledger" element={<StockLedgerReportPage />} />
+              <Route path="/reports/stock-by-warehouse" element={<StockByWarehousePage />} />
+              <Route path="/reports/stock-ageing" element={<StockAgeingPage />} />
+              <Route path="/reports/non-moving" element={<NonMovingPage />} />
+              <Route path="/reports/register/:kind" element={<TradeRegisterPage />} />
+              <Route path="/reports/hsn-summary" element={<HsnSummaryPage />} />
+              <Route path="/reports/item-profit" element={<ItemProfitPage />} />
+              <Route path="/reports/cash-flow" element={<CashFlowPage />} />
+              <Route path="/reports/expense-analysis" element={<ExpenseAnalysisPage />} />
               <Route path="/inventory/batches" element={<BatchesPage />} />
+              <Route path="/inventory/adjustments/new" element={<AdjustmentFormPage />} />
+              <Route path="/inventory/adjustments/:id" element={<AdjustmentViewPage />} />
+              <Route path="/inventory/transfers/new" element={<TransferFormPage />} />
+              <Route path="/inventory/transfers/:id" element={<TransferViewPage />} />
+              <Route path="/inventory/bins/new" element={<BinFormPage />} />
+              <Route path="/inventory/bins" element={<BinsPage />} />
+              <Route path="/company/branches/new" element={<BranchFormPage />} />
+              <Route path="/hr/holidays/new" element={<HolidayFormPage />} />
+              <Route path="/hr/leaves/apply" element={<LeaveApplyPage />} />
+              <Route path="/finance/cost-centres/new" element={<CostCentreFormPage />} />
               <Route path="/inventory/valuation" element={<ValuationPage />} />
               <Route path="/inventory/trace" element={<TracePage />} />
               <Route path="/qc" element={<QcQueuePage />} />
               <Route path="/qc/report" element={<QcReportPage />} />
+              <Route path="/qc/forms/new" element={<QcFormEditorPage />} />
+              <Route path="/qc/forms/:id" element={<QcFormEditorPage />} />
+              <Route path="/qc/forms" element={<QcFormsPage />} />
               <Route path="/qc/:id" element={<QcInspectionPage />} />
               <Route path="/finance/cost-centres" element={<CostCentresPage />} />
               <Route path="/finance/reports/cost-centres" element={<CostCentrePlPage />} />
@@ -113,6 +148,14 @@ ReactDOM.createRoot(document.getElementById("root")).render(
               <Route path="/settings/preferences" element={<PreferencesPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/purchase/approvals" element={<ApprovalsPage />} />
+              <Route path="/purchase/requests/new" element={<PrFormPage />} />
+              <Route path="/purchase/requests/:id/edit" element={<PrFormPage />} />
+              <Route path="/purchase/requests/:id/po" element={<DirectPoPage />} />
+              <Route path="/purchase/requests/:id" element={<PrViewPage />} />
+              <Route path="/purchase/requests" element={<PurchaseRequestsPage />} />
+              <Route path="/purchase/rfqs/new" element={<RfqNewPage />} />
+              <Route path="/purchase/rfqs/:id" element={<RfqViewPage />} />
+              <Route path="/purchase/rfqs" element={<RfqListPage />} />
               <Route path="/" element={<DashboardPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/settings/numbering" element={<NumberingPage />} />

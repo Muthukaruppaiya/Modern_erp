@@ -14,6 +14,7 @@ export const lineSchema = z.object({
   hsnSac: z.string().optional(),
   batchNo: z.string().max(60).optional().nullable(),
   serialNos: z.array(z.string().min(1).max(80)).max(5000).optional(),
+  qcTemplateId: z.string().uuid().optional().nullable(),
 });
 
 /** Optional tax / dimension fields on invoice headers. */

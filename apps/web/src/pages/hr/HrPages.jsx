@@ -427,7 +427,7 @@ export function EmployeeProfilePage() {
               <span>{b.balance == null ? `${b.taken} taken` : <><b>{b.balance}</b> / {b.quota}{b.pending ? ` · ${b.pending} pending` : ""}</>}</span>
             </div>
           ))}
-          <Link to={`/hr/leaves?employeeId=${id}`} className="pill mt-3 inline-flex">Apply leave</Link>
+          <Link to={`/hr/leaves/apply?employeeId=${id}`} className="pill mt-3 inline-flex">Apply leave</Link>
         </Card>
         <Card>
           <h2 className="font-bold mb-3 text-[var(--card-ink)]">Recent attendance</h2>

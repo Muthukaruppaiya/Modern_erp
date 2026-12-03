@@ -15,6 +15,8 @@ export const DOC_TYPES = {
   GATE_ENTRY: "GATE_ENTRY",
   WEIGH_SLIP: "WEIGH_SLIP",
   QC_INSPECTION: "QC_INSPECTION",
+  PURCHASE_REQUEST: "PURCHASE_REQUEST",
+  RFQ: "RFQ",
 };
 
 export const MASTER_SERIES = {
@@ -71,6 +73,10 @@ export const PERMISSIONS = [
   "purchase.view",
   "purchase.manage",
   "purchase.approve",
+  "purchase.request",
+  "pr.approve.1",
+  "pr.approve.2",
+  "pr.approve.3",
   "sales.view",
   "sales.manage",
   "crm.view",
@@ -351,3 +357,67 @@ export const GST_UQC = {
   PRS: "Pairs", QTL: "Quintal", ROL: "Rolls", SET: "Sets", SQF: "Square feet", SQM: "Square meters", SQY: "Square yards",
   TBS: "Tablets", TGM: "Ten gross", THD: "Thousands", TON: "Tonnes", TUB: "Tubes", UGS: "US gallons", UNT: "Units", YDS: "Yards",
 };
+
+// ------------------------------------------------------------------ QC templates (dynamic quality forms)
+/**
+ * Deduction methods for a QC parameter reading outside its acceptable range ("excess" = how far outside):
+ *  WEIGHT    — weight cut: deducted qty = qty × excess × factor / 100   (moisture 12% vs max 10% at 1:1 → 2% of weight)
+ *  VALUE_PCT — price cut:  deducted ₹  = value × excess × factor / 100  (0.5:1 → 1% excess = 0.5% of value)
+ *  RATE      — flat claim: deducted ₹  = qty × excess × factor          (₹ per unit of qty per 1 unit of excess)
+ *  NONE      — out of range is only flagged
+ */
+export const QC_DEDUCT_METHODS = {
+  NONE: "No deduction (flag only)",
+  WEIGHT: "Weight cut — % of quantity per unit excess",
+  VALUE_PCT: "Price cut — % of value per unit excess",
+  RATE: "Flat claim — ₹ per unit qty per unit excess",
+};
+export const QC_PARAM_KINDS = { NUMBER: "Measured value", PASS_FAIL: "Pass / fail", TEXT: "Text note" };
+
+const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
+
+/** Evaluates one reading. ctx: { qty, rate } of the received lot. */
+export function evaluateQcReading(param, value, ctx = {}) {
+  const qty = Number(ctx.qty || 0);
+  const rate = Number(ctx.rate || 0);
+  const out = { result: "OK", excess: 0, dedQty: 0, dedAmt: 0, message: "" };
+  if (param.kind === "TEXT") return out;
+  if (param.kind === "PASS_FAIL") {
+    if (!value) return { ...out, result: param.mandatory === false ? "OK" : "MISSING" };
+    return value === "FAIL" ? { ...out, result: "REJECT", message: "Failed" } : out;
+  }
+  const v = num(value);
+  if (v === null || Number.isNaN(v)) return { ...out, result: param.mandatory === false ? "OK" : "MISSING" };
+  const min = num(param.minValue), max = num(param.maxValue);
+  const rb = num(param.rejectBelow), ra = num(param.rejectAbove);
+  if (ra !== null && v > ra) return { ...out, result: "REJECT", message: `Above rejection limit ${ra}` };
+  if (rb !== null && v < rb) return { ...out, result: "REJECT", message: `Below rejection limit ${rb}` };
+  const excess = max !== null && v > max ? v - max : min !== null && v < min ? min - v : 0;
+  if (excess <= 0) return out;
+  const e = Math.round(excess * 10000) / 10000;
+  const f = Number(param.deductFactor ?? 1);
+  const res = { ...out, excess: e };
+  if (param.deductMethod === "WEIGHT") res.dedQty = Math.round(((qty * e * f) / 100) * 1000) / 1000;
+  else if (param.deductMethod === "VALUE_PCT") res.dedAmt = Math.round(((qty * rate * e * f) / 100) * 100) / 100;
+  else if (param.deductMethod === "RATE") res.dedAmt = Math.round(qty * e * f * 100) / 100;
+  res.result = param.deductMethod && param.deductMethod !== "NONE" ? "DEDUCT" : "OUT";
+  res.message = `${e}${param.unit ? ` ${param.unit}` : ""} ${max !== null && v > max ? "above" : "below"} limit`;
+  return res;
+}
+
+/** Evaluates a whole form: totals and the worst result. readings: { [paramId]: value } */
+export function evaluateQcForm(params, readings, ctx = {}) {
+  const rows = params.map((p) => ({ param: p, value: readings[p.id] ?? "", ...evaluateQcReading(p, readings[p.id], ctx) }));
+  const dedQty = Math.round(rows.reduce((s, r) => s + r.dedQty, 0) * 1000) / 1000;
+  const weightValue = Math.round(dedQty * Number(ctx.rate || 0) * 100) / 100;
+  const dedAmt = Math.round(rows.reduce((s, r) => s + r.dedAmt, 0) * 100) / 100;
+  return {
+    rows,
+    dedQty,
+    dedAmt,
+    totalDeduction: Math.round((weightValue + dedAmt) * 100) / 100,
+    weightValue,
+    reject: rows.some((r) => r.result === "REJECT"),
+    missing: rows.filter((r) => r.result === "MISSING").map((r) => r.param.name),
+  };
+}

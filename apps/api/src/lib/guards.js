@@ -13,3 +13,11 @@ export async function assertOwned(db, model, ids, companyId, label) {
 }
 
 export const dateString = z.string().refine((s) => !Number.isNaN(Date.parse(s)), "Invalid date");
+
+/** Bins (storage locations) must exist, be active and belong to the given warehouse. */
+export async function assertBins(db, binIds, warehouseId, companyId) {
+  const ids = [...new Set((binIds || []).filter(Boolean))];
+  if (!ids.length) return;
+  const bins = await db.storageBin.findMany({ where: { id: { in: ids }, companyId, warehouseId, isActive: true } });
+  if (bins.length !== ids.length) throw new AppError(400, "INVALID", "Bin / rack location not found in this warehouse");
+}

@@ -34,7 +34,14 @@ const settingsSchema = z.object({
     footer: z.string().max(300).optional(),
     accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   }).partial().optional(),
-  approval: z.object({ poLimit: z.number().nonnegative().max(1e12) }).partial().optional(),
+  approval: z.object({
+    poLimit: z.number().nonnegative().max(1e12),
+    prLevels: z.array(z.object({
+      level: z.number().int().min(1).max(3),
+      name: z.string().trim().min(2).max(60),
+      minAmount: z.number().nonnegative().max(1e12),
+    })).min(1).max(3).refine((ls) => new Set(ls.map((l) => l.level)).size === ls.length, "Each level number once"),
+  }).partial().optional(),
   inventory: z.object({
     valuation: z.enum(["FIFO", "AVERAGE"]),
     expiryWarnDays: z.number().int().min(1).max(365),

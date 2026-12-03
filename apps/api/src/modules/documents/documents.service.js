@@ -176,7 +176,8 @@ export function documentModule({
           data: { status: "CONFIRMED" },
         });
         if (!moved.count) throw new AppError(400, "INVALID", "Only draft documents can be confirmed");
-        if (stockOnConfirm) {
+        // Value-only notes (e.g. quality deductions) change money, not stock.
+        if (stockOnConfirm && !doc.noStock) {
           for (const line of doc.lines) {
             await applyStockMove(tx, {
               companyId: req.companyId,
@@ -226,7 +227,7 @@ export function documentModule({
         });
         if (!moved.count) throw new AppError(409, "CONFLICT", "Document changed meanwhile. Reload and try again.");
         const wasConfirmed = doc.status === "CONFIRMED";
-        if (stockOnConfirm && wasConfirmed && doc.warehouseId) {
+        if (stockOnConfirm && wasConfirmed && doc.warehouseId && !doc.noStock) {
           for (const line of doc.lines) {
             await applyStockMove(tx, {
               companyId: req.companyId,

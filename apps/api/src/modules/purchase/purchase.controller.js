@@ -8,7 +8,7 @@ import { lineSchema, mountDoc, mountPayments, scoped, taxHeaderFields, tcsOn } f
 import { computeTds, ensureTdsSections } from "../../lib/tds.js";
 import { nextDocumentNumber } from "../../lib/numbering.js";
 import { applyStockMove, lotsForRef } from "../../lib/stock.js";
-import { assertOwned, dateString } from "../../lib/guards.js";
+import { assertBins, assertOwned, dateString } from "../../lib/guards.js";
 import { companySettings } from "../../lib/companySettings.js";
 
 const TX = { timeout: 30000, maxWait: 10000 };
@@ -56,12 +56,22 @@ const grnSchema = z.object({
     mfgDate: dateString.optional().nullable(),
     expiryDate: dateString.optional().nullable(),
     serialNos: z.array(z.string().min(1).max(80)).max(5000).optional(),
+    binId: z.string().uuid().optional().nullable(),
   })).min(1),
 });
 
 export function purchaseRoutes(router) {
   const common = { permissionView: "purchase.view", permissionManage: "purchase.manage" };
-  const po = documentModule({ ...common, model: "purchaseOrder", docType: DOC_TYPES.PURCHASE_ORDER, extraFields: ["warehouseId"] });
+  const po = documentModule({
+    ...common, model: "purchaseOrder", docType: DOC_TYPES.PURCHASE_ORDER, extraFields: ["warehouseId"],
+    // Each PO line can carry the QC form the goods are tested against at receipt.
+    lineExtras: ["qcTemplateId"],
+    headerHook: async (db, { req, body }) => {
+      const ids = body.lines.map((l) => l.qcTemplateId).filter(Boolean);
+      if (ids.length) await assertOwned(db, "qcTemplate", ids, req.companyId, "QC form");
+      return {};
+    },
+  });
   const pinv = documentModule({
     ...common,
     model: "purchaseInvoice",
@@ -137,6 +147,7 @@ export function purchaseRoutes(router) {
     await assertOwned(prisma, "warehouse", body.warehouseId, req.companyId, "Warehouse");
     await assertOwned(prisma, "product", body.lines.map((l) => l.productId), req.companyId, "Product");
     if (body.purchaseOrderId) await assertOwned(prisma, "purchaseOrder", body.purchaseOrderId, req.companyId, "Purchase order");
+    await assertBins(prisma, body.lines.map((l) => l.binId), body.warehouseId, req.companyId);
     const data = await prisma.$transaction(async (tx) => {
       const number = await nextDocumentNumber(tx, { companyId: req.companyId, docType: DOC_TYPES.GRN });
       return tx.grn.create({
@@ -156,6 +167,7 @@ export function purchaseRoutes(router) {
               mfgDate: l.mfgDate ? new Date(l.mfgDate) : null,
               expiryDate: l.expiryDate ? new Date(l.expiryDate) : null,
               serialNos: l.serialNos?.length ? l.serialNos : undefined,
+              binId: l.binId || null,
             })),
           },
         },
@@ -178,6 +190,8 @@ export function purchaseRoutes(router) {
       }
       // Confirm always receives stock; cancel only reverses stock that was actually received.
       const shouldMoveStock = sign > 0 || grn.status === "CONFIRMED";
+      // QC form and rate come from the PO line for the same item (else the product's default form).
+      const poLines = grn.purchaseOrderId ? await tx.purchaseOrderLine.findMany({ where: { orderId: grn.purchaseOrderId } }) : [];
       if (shouldMoveStock) {
         for (const line of grn.lines) {
           await applyStockMove(tx, {
@@ -194,10 +208,13 @@ export function purchaseRoutes(router) {
             ...(sign > 0
               ? {
                   // Receipt: record batch / expiry / serials; QC-controlled items wait in QC hold.
-                  batchNo: line.batchNo, mfgDate: line.mfgDate, expiryDate: line.expiryDate,
+                  batchNo: line.batchNo, mfgDate: line.mfgDate, expiryDate: line.expiryDate, binId: line.binId,
                   serialNos: Array.isArray(line.serialNos) ? line.serialNos : undefined,
                   strict: true,
-                  qc: { sourceType: "GRN", sourceId: grn.id, sourceNumber: grn.number, partyId: grn.partyId },
+                  qc: (() => {
+                    const pl = poLines.find((x) => x.productId === line.productId);
+                    return { sourceType: "GRN", sourceId: grn.id, sourceNumber: grn.number, partyId: grn.partyId, templateId: pl?.qcTemplateId || undefined, unitRate: pl ? Number(pl.rate) : Number(line.unitCost) };
+                  })(),
                 }
               : { allowRejected: true, allowPending: true, allowExpired: true }),
           });

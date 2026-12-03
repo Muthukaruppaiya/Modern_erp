@@ -28,7 +28,7 @@ async function salesTaxHook(db, { req, body, totals }) {
 
 export function salesRoutes(router) {
   const common = { permissionView: "sales.view", permissionManage: "sales.manage" };
-  const qt = documentModule({ ...common, model: "quotation", docType: DOC_TYPES.QUOTATION, extraFields: ["validUntil"] });
+  const qt = documentModule({ ...common, model: "quotation", docType: DOC_TYPES.QUOTATION, extraFields: ["validUntil"], include: { lines: true, party: true, orders: { select: { id: true, number: true, status: true } } } });
   const so = documentModule({ ...common, model: "salesOrder", docType: DOC_TYPES.SALES_ORDER, extraFields: ["warehouseId", "quotationId"] });
   const sinv = documentModule({
     ...common,

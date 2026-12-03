@@ -97,6 +97,8 @@ export function defaultPrefix(docType, fyCode) {
     GATE_ENTRY: "GE",
     WEIGH_SLIP: "WB",
     QC_INSPECTION: "QC",
+    PURCHASE_REQUEST: "PR",
+    RFQ: "RFQ",
   };
   return `${map[docType] || "DOC"}/${fyCode}`;
 }

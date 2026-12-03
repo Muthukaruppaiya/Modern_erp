@@ -1,3 +1,4 @@
+import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { api } from "../../services/api/client.js";
 import { Button, Card, ErrorText, Field, PageHeader, Table, idate } from "../../components/ui.jsx";
@@ -48,33 +49,44 @@ export function CompanyProfilePage() {
 export function BranchesPage() {
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
-  const [name, setName] = useState("");
-  const [stateCode, setState] = useState("");
-  async function load() {
-    const { data } = await api("/company/branches");
-    setRows(data);
-  }
-  useEffect(() => { load().catch((e) => setError(e.message)); }, []);
+  useEffect(() => { api("/company/branches").then((r) => setRows(r.data)).catch((e) => setError(e.message)); }, []);
   return (
     <div>
-      <PageHeader title="Branches" subtitle="Head office and additional GST locations." />
+      <PageHeader title="Branches" subtitle="Head office and additional GST locations." actions={<Link className="pill pill-dark" to="/company/branches/new">+ New branch</Link>} />
       <ErrorText error={error} />
-      <form className="glass rounded-2xl p-4 mb-5 flex flex-wrap gap-3" onSubmit={async (e) => {
-        e.preventDefault();
-        await api("/company/branches", { method: "POST", body: { name, stateCode: stateCode || "33" } });
-        setName(""); await load();
-      }}>
-        <Field label="Branch name"><input value={name} onChange={(e) => setName(e.target.value)} required /></Field>
-        <Field label="State code"><input value={stateCode} onChange={(e) => setState(e.target.value)} /></Field>
-        <div className="flex items-end"><Button type="submit">Add branch</Button></div>
-      </form>
-      <Table columns={[
-        { key: "name", label: "Name" },
+      <Table exportName="Branches" columns={[
+        { key: "name", label: "Name", render: (r) => <b>{r.name}</b> },
         { key: "stateCode", label: "State" },
-        { key: "gstin", label: "GSTIN" },
-        { key: "isHeadOffice", label: "HO", render: (r) => (r.isHeadOffice ? "Yes" : "") },
+        { key: "gstin", label: "GSTIN", render: (r) => r.gstin || "—" },
+        { key: "address", label: "Address", render: (r) => r.address || "—" },
+        { key: "isHeadOffice", label: "Head office", render: (r) => (r.isHeadOffice ? "Yes" : "") },
       ]} rows={rows} />
     </div>
+  );
+}
+
+export function BranchFormPage() {
+  const navigate = useNavigate();
+  const [f, setF] = useState({ name: "", stateCode: "33", gstin: "", address: "" });
+  const [saving, setSaving] = useState(false);
+  async function save(e) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api("/company/branches", { method: "POST", body: { name: f.name, stateCode: f.stateCode, gstin: f.gstin || undefined, address: f.address || undefined } });
+      navigate("/company/branches");
+    } catch { /* toast shown */ } finally { setSaving(false); }
+  }
+  return (
+    <form onSubmit={save}>
+      <PageHeader title="New branch" subtitle="A branch is a place of business. Its GSTIN (if separately registered) fixes its state." actions={<><Link className="pill" to="/company/branches">Back to list</Link><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Create branch"}</Button></>} />
+      <div className="glass-card p-4 grid md:grid-cols-2 gap-3">
+        <Field label="Branch name"><input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Madurai branch" /></Field>
+        <Field label="GSTIN (if registered separately)"><input value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase(), stateCode: e.target.value.length >= 2 ? e.target.value.slice(0, 2) : f.stateCode })} /></Field>
+        <Field label="State code"><input required maxLength={2} value={f.stateCode} onChange={(e) => setF({ ...f, stateCode: e.target.value })} /></Field>
+        <Field label="Address"><input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
+      </div>
+    </form>
   );
 }
 

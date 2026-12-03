@@ -5,17 +5,19 @@ import { Button, Field, PageHeader, Status, Table, inr, idate } from "../../comp
 import { toast } from "../../components/Feedback.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { parseQcParams } from "./ProductFormPage.jsx";
+import { useBundle } from "../../hooks/useBundle.js";
 
 const MODE_LABEL = { NONE: "Quantity only", BATCH: "Batch / lot", SERIAL: "Serial per unit" };
 
 /** Batch / serial / expiry / QC settings of a product, editable in place. */
 function TrackingCard({ row, onSaved }) {
   const { has } = useAuth();
+  const { bundle } = useBundle();
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState(null);
   const begin = () => {
     setF({
-      trackingMode: row.trackingMode, hasExpiry: row.hasExpiry, shelfLifeDays: row.shelfLifeDays || "", qcRequired: row.qcRequired,
+      trackingMode: row.trackingMode, hasExpiry: row.hasExpiry, shelfLifeDays: row.shelfLifeDays || "", qcRequired: row.qcRequired, qcTemplateId: row.qcTemplateId || "",
       qcText: (Array.isArray(row.qcParams) ? row.qcParams : []).map((p) => `${p.name}${p.spec ? ` | ${p.spec}` : ""}`).join("\n"),
     });
     setEdit(true);
@@ -24,7 +26,7 @@ function TrackingCard({ row, onSaved }) {
     try {
       await api(`/inventory/products/${row.id}/tracking`, {
         method: "PATCH", silent: true,
-        body: { trackingMode: f.trackingMode, hasExpiry: f.hasExpiry, shelfLifeDays: f.shelfLifeDays ? Number(f.shelfLifeDays) : null, qcRequired: f.qcRequired, qcParams: parseQcParams(f.qcText) },
+        body: { trackingMode: f.trackingMode, hasExpiry: f.hasExpiry, shelfLifeDays: f.shelfLifeDays ? Number(f.shelfLifeDays) : null, qcRequired: f.qcRequired, qcParams: parseQcParams(f.qcText), qcTemplateId: f.qcTemplateId || null },
       });
       toast.success("Tracking settings saved");
       setEdit(false);
@@ -44,6 +46,7 @@ function TrackingCard({ row, onSaved }) {
           <div className="col-span-2"><div className="text-[11px] uppercase font-bold text-[var(--card-muted)]">Quality check</div>
             <b>{row.qcRequired ? "Required on receipt" : "Not required"}</b>
             {row.qcRequired && Array.isArray(row.qcParams) && row.qcParams.length > 0 && <div className="text-xs mt-1">{row.qcParams.map((p) => `${p.name}${p.spec ? ` (${p.spec})` : ""}`).join(" · ")}</div>}
+            <div className="text-xs mt-1">Default QC form: <b>{(bundle.qcTemplates || []).find((t) => t.id === row.qcTemplateId)?.name || "none"}</b></div>
           </div>
         </div>
       ) : (
@@ -55,6 +58,9 @@ function TrackingCard({ row, onSaved }) {
             <Field label="Has expiry"><select value={f.hasExpiry ? "1" : "0"} onChange={(e) => setF({ ...f, hasExpiry: e.target.value === "1" })}><option value="0">No</option><option value="1">Yes</option></select></Field>
             <Field label="Shelf life (days)"><input type="number" min="1" value={f.shelfLifeDays} onChange={(e) => setF({ ...f, shelfLifeDays: e.target.value })} /></Field>
           </div>
+          <Field label="Default QC form (used when the PO line has none)">
+            <select value={f.qcTemplateId} onChange={(e) => setF({ ...f, qcTemplateId: e.target.value })}><option value="">None</option>{(bundle.qcTemplates || []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+          </Field>
           <Field label="Quality check on receipt"><select value={f.qcRequired ? "1" : "0"} onChange={(e) => setF({ ...f, qcRequired: e.target.value === "1" })}><option value="0">Not required</option><option value="1">Required — hold stock until passed</option></select></Field>
           {f.qcRequired && <Field label="Checklist (parameter | specification, one per line)"><textarea rows={3} value={f.qcText} onChange={(e) => setF({ ...f, qcText: e.target.value })} /></Field>}
           <div className="flex gap-2"><Button type="button" onClick={save}>Save</Button><Button type="button" variant="ghost" onClick={() => setEdit(false)}>Cancel</Button></div>

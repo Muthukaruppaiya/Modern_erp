@@ -100,7 +100,7 @@ export async function applyStockMove(tx, opts) {
   if (!delta) return null;
   const product = await tx.product.findFirst({
     where: { id: productId, companyId },
-    select: { id: true, type: true, name: true, sku: true, trackingMode: true, hasExpiry: true, shelfLifeDays: true, qcRequired: true, qcParams: true, purchasePrice: true },
+    select: { id: true, type: true, name: true, sku: true, trackingMode: true, hasExpiry: true, shelfLifeDays: true, qcRequired: true, qcParams: true, qcTemplateId: true, purchasePrice: true },
   });
   if (!product) throw new AppError(400, "INVALID", "Product not found");
   if (product.type === "SERVICE") return null;
@@ -161,7 +161,9 @@ export async function applyStockMove(tx, opts) {
       if (opts.strict && product.hasExpiry && !expiryDate) {
         throw new AppError(400, "INVALID", `${product.name} needs an expiry date (or set its shelf life)`);
       }
-      const qcHold = Boolean(opts.qc && product.qcRequired);
+      // QC hold when the product needs QC or a QC form is mapped (on the PO line or the product).
+      const qcTemplateId = opts.qc ? (opts.qc.templateId || product.qcTemplateId || null) : null;
+      const qcHold = Boolean(opts.qc && (product.qcRequired || qcTemplateId));
       const qcStatus = qcHold ? "PENDING" : "ACCEPTED";
 
       const specs = [];
@@ -190,29 +192,41 @@ export async function applyStockMove(tx, opts) {
           if (existing) {
             lot = await tx.stockLot.update({
               where: { id: existing.id },
-              data: { warehouseId, qtyOnHand: 1, qtyIn: { increment: 1 }, unitCost: cost, qcStatus, batchNo: batchNo || existing.batchNo, sourceType: refType, sourceId: refId, receivedAt: new Date() },
+              data: { warehouseId, binId: opts.binId || null, qtyOnHand: 1, qtyIn: { increment: 1 }, unitCost: cost, qcStatus, batchNo: batchNo || existing.batchNo, sourceType: refType, sourceId: refId, receivedAt: new Date() },
             });
           }
         }
         if (!lot) {
           lot = await tx.stockLot.create({
-            data: { companyId, productId, warehouseId, batchNo, serialNo: sp.serialNo, mfgDate, expiryDate, unitCost: cost, qtyIn: sp.qty, qtyOnHand: sp.qty, qcStatus, sourceType: refType, sourceId: refId },
+            data: { companyId, productId, warehouseId, binId: opts.binId || null, batchNo, serialNo: sp.serialNo, mfgDate, expiryDate, unitCost: cost, qtyIn: sp.qty, qtyOnHand: sp.qty, qcStatus, sourceType: refType, sourceId: refId },
           });
         }
         await tx.stockLotMove.create({ data: { companyId, lotId: lot.id, qtyDelta: sp.qty, unitCost: cost, refType, refId } });
         value += sp.qty * cost;
-        touched.push({ lotId: lot.id, batchNo: lot.batchNo, serialNo: lot.serialNo, expiryDate: lot.expiryDate, mfgDate: lot.mfgDate, qty: sp.qty, unitCost: cost });
+        touched.push({ lotId: lot.id, batchNo: lot.batchNo, serialNo: lot.serialNo, expiryDate: lot.expiryDate, mfgDate: lot.mfgDate, binId: lot.binId, qty: sp.qty, unitCost: cost });
       }
 
       if (qcHold) {
         // One inspection per receipt line (serials of the line share it).
         const number = await nextDocumentNumber(tx, { companyId, docType: DOC_TYPES.QC_INSPECTION });
-        const params = Array.isArray(product.qcParams) ? product.qcParams.map((p) => ({ name: p.name, spec: p.spec || "", result: "", pass: null })) : [];
+        let params = Array.isArray(product.qcParams) ? product.qcParams.map((p) => ({ name: p.name, spec: p.spec || "", result: "", pass: null })) : [];
+        let template = null;
+        if (qcTemplateId) {
+          template = await tx.qcTemplate.findFirst({ where: { id: qcTemplateId, companyId }, include: { params: { orderBy: { seq: "asc" } } } });
+          // Snapshot the form's rules so later edits to the template do not change this inspection.
+          if (template) params = template.params.map((p) => ({
+            id: p.id, name: p.name, unit: p.unit, kind: p.kind, spec: p.spec, mandatory: p.mandatory,
+            minValue: p.minValue == null ? null : Number(p.minValue), maxValue: p.maxValue == null ? null : Number(p.maxValue),
+            rejectBelow: p.rejectBelow == null ? null : Number(p.rejectBelow), rejectAbove: p.rejectAbove == null ? null : Number(p.rejectAbove),
+            deductMethod: p.deductMethod, deductFactor: Number(p.deductFactor),
+          }));
+        }
         await tx.qcInspection.create({
           data: {
             companyId, number, sourceType: opts.qc.sourceType, sourceId: opts.qc.sourceId, sourceNumber: opts.qc.sourceNumber || null,
             partyId: opts.qc.partyId || null, productId, warehouseId,
             lotId: touched.length === 1 ? touched[0].lotId : null, batchNo, qty: delta, params,
+            templateId: template?.id || null, templateName: template?.name || null, unitRate: Number(opts.qc.unitRate ?? cost) || 0,
           },
         });
       }
@@ -276,8 +290,9 @@ export async function applyStockMove(tx, opts) {
         if (left > 0) throw new AppError(400, "INSUFFICIENT_STOCK", `Batch ${opts.batchNo} of ${product.name} has only ${r3(need - left)} available`);
       }
       if (left > 0) {
-        // Rejected stock goes out first on returns / scrap, then FEFO (expiry products) or FIFO.
+        // Rejected stock goes out first on returns / scrap, then the chosen bin, then FEFO (expiry products) or FIFO.
         const order = [...usable].sort((a, b) => {
+          if (opts.binId && (a.binId === opts.binId) !== (b.binId === opts.binId)) return a.binId === opts.binId ? -1 : 1;
           if (opts.allowRejected && (a.qcStatus === "REJECTED") !== (b.qcStatus === "REJECTED")) return a.qcStatus === "REJECTED" ? -1 : 1;
           if (product.hasExpiry) {
             const ea = a.expiryDate ? a.expiryDate.getTime() : Infinity;
@@ -303,7 +318,7 @@ export async function applyStockMove(tx, opts) {
       await tx.stockLot.update({ where: { id: t.lot.id }, data: { qtyOnHand: { decrement: t.qty } } });
       await tx.stockLotMove.create({ data: { companyId, lotId: t.lot.id, qtyDelta: -t.qty, unitCost: unit, refType, refId } });
       value += t.qty * unit;
-      touched.push({ lotId: t.lot.id, batchNo: t.lot.batchNo, serialNo: t.lot.serialNo, expiryDate: t.lot.expiryDate, mfgDate: t.lot.mfgDate, qty: t.qty, unitCost: unit, qcStatus: t.lot.qcStatus });
+      touched.push({ lotId: t.lot.id, batchNo: t.lot.batchNo, serialNo: t.lot.serialNo, expiryDate: t.lot.expiryDate, mfgDate: t.lot.mfgDate, binId: t.lot.binId, qty: t.qty, unitCost: unit, qcStatus: t.lot.qcStatus });
     }
   }
 

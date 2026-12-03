@@ -75,6 +75,7 @@ async function seedCompanyDefaults(tx, companyId, stateCode) {
         "dashboard.view",
         "inventory.view",
         "purchase.view",
+        "purchase.request",
         "sales.view",
         "sales.manage",
         "gate.view",

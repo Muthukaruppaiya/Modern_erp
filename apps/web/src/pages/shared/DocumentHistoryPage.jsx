@@ -4,6 +4,7 @@ import { api } from "../../services/api/client.js";
 import { confirmDialog, promptDialog, toast } from "../../components/Feedback.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { Icon } from "../../components/Icons.jsx";
+import { QuoteSendCard } from "../sales/QuotationShare.jsx";
 import { Button, PageHeader, Status, idate, inr } from "../../components/ui.jsx";
 import { MagneticCard } from "../../components/Interactive.jsx";
 import { parseDocNotes } from "../../forms/catalog.js";
@@ -100,6 +101,7 @@ export default function DocumentHistoryPage({ title, path, listPath }) {
         ))}
       </div>
       {error && <div className="mb-3 text-sm text-red-100 bg-red-500/20 border border-red-300/30 rounded-xl px-3 py-2">{error}</div>}
+      {path === "/sales/quotations" && <QuoteSendCard row={row} onChange={() => load().catch((e) => setError(e.message))} />}
       <div className="grid lg:grid-cols-2 gap-4">
         <MagneticCard className="p-5">
           <h2 className="font-bold mb-3">Timeline</h2>

@@ -51,6 +51,7 @@ export default function ProductFormPage() {
           qcRequired: String(core.qcRequired) === "true",
           shelfLifeDays: core.shelfLifeDays ? Number(core.shelfLifeDays) : null,
           qcParams: parseQcParams(core.qcParams),
+          qcTemplateId: core.qcTemplateId || null,
           extra,
         },
       });

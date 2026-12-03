@@ -6,6 +6,7 @@ import { Button, Field, idate, inr } from "../../components/ui.jsx";
 import { FormWorkspace, SectionCard, renderField } from "../../forms/FormLayout.jsx";
 import { DOC_SECTIONS, flattenSections } from "../../forms/catalog.js";
 import { useBundle } from "../../hooks/useBundle.js";
+import { BinSelect, useBins } from "../inventory/StockPages.jsx";
 
 const splitSerials = (t) => String(t || "").split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
 
@@ -103,6 +104,8 @@ export default function DocumentFormPage({
   const isSalesInvoice = path === "/sales/invoices";
   const isPurchaseInvoice = path === "/purchase/invoices";
   const isReturn = path === "/sales/returns" || path === "/purchase/returns";
+  const isQuote = path === "/sales/quotations";
+  const isPo = path === "/purchase/orders";
   const lotMode = grn ? "in" : isSalesInvoice ? "pick" : isReturn ? "return" : null;
   const { bundle, error: bundleError } = useBundle();
   const parties = isBuy ? bundle.suppliers : bundle.customers;
@@ -121,10 +124,12 @@ export default function DocumentFormPage({
     notes: "",
     tdsSectionId: "",
     tcsRate: "",
+    validUntil: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10),
     costCentreId: "",
     lines: [{ productId: "", qty: 1, rate: 0 }],
   }));
   const supplier = (bundle.suppliers || []).find((p) => p.id === form.partyId);
+  const grnBins = useBins(grn ? form.warehouseId : null);
   useEffect(() => {
     // The supplier's default TDS section pre-fills the bill.
     if (isPurchaseInvoice && supplier) setForm((f) => ({ ...f, tdsSectionId: supplier.tdsSectionId || "" }));
@@ -222,7 +227,7 @@ export default function DocumentFormPage({
             lines: form.lines.map((l) => ({
               productId: l.productId, qty: Number(l.qty), unitCost: Number(l.rate),
               batchNo: l.batchNo || undefined, mfgDate: l.mfgDate || undefined, expiryDate: l.expiryDate || undefined,
-              serialNos: l.serialNos?.length ? l.serialNos : undefined,
+              serialNos: l.serialNos?.length ? l.serialNos : undefined, binId: l.binId || undefined,
             })),
           },
         });
@@ -235,11 +240,13 @@ export default function DocumentFormPage({
             date: form.date,
             notes: form.notes,
             extra,
+            ...(isQuote && form.validUntil ? { validUntil: form.validUntil } : {}),
             ...(isPurchaseInvoice ? { tdsSectionId: form.tdsSectionId || null } : {}),
             ...(isPurchaseInvoice || isSalesInvoice ? { tcsRate: Number(form.tcsRate || 0), costCentreId: form.costCentreId || null } : {}),
             lines: form.lines.map((l) => ({
               productId: l.productId, qty: Number(l.qty), rate: Number(l.rate),
               ...(lotMode ? { batchNo: l.batchNo || undefined, serialNos: l.serialNos?.length ? l.serialNos : undefined } : {}),
+              ...(isPo ? { qcTemplateId: (l.qcTemplateId ?? products.find((p) => p.id === l.productId)?.qcTemplateId) || null } : {}),
             })),
           },
         });
@@ -277,6 +284,11 @@ export default function DocumentFormPage({
         <Field label="Date">
           <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
         </Field>
+        {isQuote && (
+          <Field label="Valid until">
+            <input type="date" value={form.validUntil} min={form.date} onChange={(e) => setForm({ ...form, validUntil: e.target.value })} />
+          </Field>
+        )}
       </SectionCard>
 
       {payment ? (
@@ -371,7 +383,7 @@ export default function DocumentFormPage({
                       value={line.productId}
                       onChange={(e) => {
                         const p = products.find((x) => x.id === e.target.value);
-                        setLine(i, { productId: e.target.value, rate: p ? Number(isBuy ? p.purchasePrice : p.salePrice) : 0, batchNo: null, serialNos: [], serialText: "", mfgDate: "", expiryDate: "" });
+                        setLine(i, { productId: e.target.value, rate: p ? Number(isBuy ? p.purchasePrice : p.salePrice) : 0, batchNo: null, serialNos: [], serialText: "", mfgDate: "", expiryDate: "", qcTemplateId: p?.qcTemplateId || "" });
                       }}
                     >
                       {products.map((p) => <option key={p.id} value={p.id}>{p.sku} — {p.name}</option>)}
@@ -387,6 +399,21 @@ export default function DocumentFormPage({
                 <div className="md:col-span-1 pb-1">
                   <Button type="button" variant="ghost" className="!text-[var(--card-ink)]" onClick={() => setForm((f) => ({ ...f, lines: f.lines.filter((_, idx) => idx !== i) }))}>×</Button>
                 </div>
+                {isPo && (
+                  <div className="md:col-span-12">
+                    <Field label="QC form at receipt">
+                      <select value={line.qcTemplateId ?? products.find((p) => p.id === line.productId)?.qcTemplateId ?? ""} onChange={(e) => setLine(i, { qcTemplateId: e.target.value })}>
+                        <option value="">No QC form{products.find((p) => p.id === line.productId)?.qcRequired ? " (item checklist only)" : ""}</option>
+                        {(bundle.qcTemplates || []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                      </select>
+                    </Field>
+                  </div>
+                )}
+                {grn && grnBins.length > 0 && (
+                  <div className="md:col-span-4">
+                    <BinSelect bins={grnBins} value={line.binId} onChange={(v) => setLine(i, { binId: v })} label="Put away in bin / rack" />
+                  </div>
+                )}
                 {lotMode && (
                   <LineTracking
                     line={line}

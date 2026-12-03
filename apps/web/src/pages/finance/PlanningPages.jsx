@@ -45,21 +45,12 @@ const usePeriod = () => useState({ from: currentFy().start, to: localToday() });
 export function CostCentresPage() {
   const { has } = useAuth();
   const { data, error, reload } = useData("/finance/cost-centres");
-  const [form, setForm] = useState({ code: "", name: "" });
-  async function add(e) {
-    e.preventDefault();
-    try { await api("/finance/cost-centres", { method: "POST", body: form }); setForm({ code: "", name: "" }); reload(); } catch { /* toast shown */ }
-  }
   return (
     <div>
-      <PageHeader title="Cost centres" subtitle="Departments, projects, sites or vehicles you want to see cost and profit for. Tag them on expenses, journals and invoices." actions={<Link className="pill" to="/finance/reports/cost-centres">Cost-centre P&L</Link>} />
-      {has("finance.manage") && (
-        <form onSubmit={add} className="glass-card p-4 mb-4 flex flex-wrap items-end gap-3">
-          <Field label="Code"><input required maxLength={20} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="MKT" /></Field>
-          <Field label="Name"><input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Marketing" /></Field>
-          <Button type="submit">Add cost centre</Button>
-        </form>
-      )}
+      <PageHeader title="Cost centres" subtitle="Departments, projects, sites or vehicles you want to see cost and profit for. Tag them on expenses, journals and invoices." actions={<>
+        <Link className="pill" to="/finance/reports/cost-centres">Cost-centre P&L</Link>
+        {has("finance.manage") && <Link className="pill pill-dark" to="/finance/cost-centres/new">+ New cost centre</Link>}
+      </>} />
       <ErrorText error={error} />
       {!data ? <PageLoader /> : (
         <Table rows={data} exportName="Cost centres" columns={[
@@ -76,6 +67,25 @@ export function CostCentresPage() {
         ]} />
       )}
     </div>
+  );
+}
+
+export function CostCentreFormPage() {
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ code: "", name: "", notes: "" });
+  async function add(e) {
+    e.preventDefault();
+    try { await api("/finance/cost-centres", { method: "POST", body: form }); navigate("/finance/cost-centres"); } catch { /* toast shown */ }
+  }
+  return (
+    <form onSubmit={add}>
+      <PageHeader title="New cost centre" subtitle="Short code + name, e.g. MKT — Marketing, YARD — Yard operations." actions={<><Link className="pill" to="/finance/cost-centres">Back to list</Link><Button type="submit">Create</Button></>} />
+      <div className="glass-card p-4 grid md:grid-cols-3 gap-3">
+        <Field label="Code"><input required maxLength={20} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="MKT" /></Field>
+        <Field label="Name"><input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Marketing" /></Field>
+        <Field label="Notes"><input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+      </div>
+    </form>
   );
 }
 

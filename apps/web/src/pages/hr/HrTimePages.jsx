@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ATTENDANCE_CODES, localToday } from "@erp/shared";
 import { api } from "../../services/api/client.js";
 import { confirmDialog, promptDialog, toast } from "../../components/Feedback.jsx";
@@ -274,7 +274,7 @@ function LeaveTypesEditor({ types, reload }) {
 
 export function LeavesPage() {
   const [params] = useSearchParams();
-  const [tab, setTab] = useState(params.get("employeeId") ? "apply" : "requests");
+  const [tab, setTab] = useState("requests");
   const [status, setStatus] = useState("PENDING");
   const { data: rows, error, reload } = useHr(`/hr/leaves?${new URLSearchParams(status ? { status } : {})}`);
   const { data: types, reload: reloadTypes } = useHr("/hr/leave-types");
@@ -294,15 +294,14 @@ export function LeavesPage() {
     reload();
   }
 
-  const tabs = [["requests", "Requests"], ["apply", "Apply leave"], ["types", "Leave types"]];
+  const tabs = [["requests", "Requests"], ["types", "Leave types"]];
   return (
     <div>
-      <PageHeader title="Leave" subtitle="Apply, approve and track leave. Balances follow the financial year (April–March)." />
+      <PageHeader title="Leave" subtitle="Approve and track leave. Balances follow the financial year (April–March)." actions={<Link className="pill pill-dark" to="/hr/leaves/apply">+ Apply leave</Link>} />
       <ErrorText error={error} />
       <div className="flex gap-2 mb-4">
         {tabs.map(([k, l]) => <button key={k} type="button" onClick={() => setTab(k)} className={`pill ${tab === k ? "pill-dark" : "!bg-white/50 !text-[var(--card-ink)]"}`}>{l}</button>)}
       </div>
-      {tab === "apply" && <ApplyLeave types={types || []} initialEmployee={params.get("employeeId")} onDone={() => { setStatus("PENDING"); setTab("requests"); reload(); }} />}
       {tab === "types" && (types ? <LeaveTypesEditor types={types} reload={reloadTypes} /> : <PageLoader />)}
       {tab === "requests" && (
         <>
@@ -345,11 +344,6 @@ export function LeavesPage() {
 export function HolidaysPage() {
   const [year, setYear] = useState(new Date().getFullYear());
   const { data, error, reload } = useHr(`/hr/holidays?year=${year}`);
-  const [form, setForm] = useState({ date: "", name: "" });
-  async function add(e) {
-    e.preventDefault();
-    try { await api("/hr/holidays", { method: "POST", body: form }); setForm({ date: "", name: "" }); reload(); } catch { /* toast */ }
-  }
   async function remove(h) {
     if (!(await confirmDialog({ title: `Delete ${h.name}?`, message: idate(h.date), tone: "danger", confirmText: "Delete" }))) return;
     await api(`/hr/holidays/${h.id}`, { method: "DELETE" }).catch(() => {});
@@ -358,16 +352,12 @@ export function HolidaysPage() {
   const upcoming = useMemo(() => (data || []).filter((h) => h.date.slice(0, 10) >= localToday()), [data]);
   return (
     <div>
-      <PageHeader title="Holiday calendar" subtitle="Paid holidays for everyone. They are pre-filled in attendance and paid in payroll." />
+      <PageHeader title="Holiday calendar" subtitle="Paid holidays for everyone. They are pre-filled in attendance and paid in payroll." actions={<Link className="pill pill-dark" to="/hr/holidays/new">+ Add holidays</Link>} />
       <ErrorText error={error} />
-      <form onSubmit={add} className="glass-card p-4 mb-4 flex flex-wrap items-end gap-3">
-        <Field label="Year"><select value={year} onChange={(e) => setYear(Number(e.target.value))}>{[year - 1, year, year + 1].map((y) => <option key={y}>{y}</option>)}</select></Field>
-        <Field label="Date"><input type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></Field>
-        <Field label="Holiday" className="flex-1"><input required placeholder="e.g. Pongal" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-        <Button type="submit">Add holiday</Button>
-      </form>
+      <div className="flex gap-2 mb-3">{[year - 1, year, year + 1].map((y) => <button key={y} type="button" onClick={() => setYear(y)} className={`pill ${y === year ? "pill-dark" : ""}`}>{y}</button>)}</div>
       {!data ? <PageLoader /> : (
         <Table
+          exportName={`Holidays ${year}`}
           rows={data}
           columns={[
             { key: "date", label: "Date", render: (h) => idate(h.date) },
@@ -378,6 +368,49 @@ export function HolidaysPage() {
           ]}
         />
       )}
+    </div>
+  );
+}
+
+export function HolidayFormPage() {
+  const navigate = useNavigate();
+  const [rows, setRows] = useState([{ date: "", name: "" }]);
+  const [saving, setSaving] = useState(false);
+  async function save(e) {
+    e.preventDefault();
+    setSaving(true);
+    let ok = 0;
+    for (const r of rows.filter((x) => x.date && x.name)) {
+      try { await api("/hr/holidays", { method: "POST", body: r, silent: true }); ok++; } catch (err) { toast.error(`${r.name}: ${err.message}`); }
+    }
+    setSaving(false);
+    if (ok) { toast.success(`${ok} holiday(s) added`); navigate("/hr/holidays"); }
+  }
+  return (
+    <form onSubmit={save}>
+      <PageHeader title="Add holidays" subtitle="Add one or many holidays at once." actions={<><Link className="pill" to="/hr/holidays">Back to calendar</Link><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save holidays"}</Button></>} />
+      <div className="glass-card p-4 space-y-2">
+        {rows.map((r, i) => (
+          <div key={i} className="flex flex-wrap items-end gap-3">
+            <Field label="Date"><input type="date" required value={r.date} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)))} /></Field>
+            <Field label="Holiday" className="flex-1"><input required placeholder="e.g. Pongal" value={r.name} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></Field>
+            <button type="button" className="text-red-600 pb-2 px-2" onClick={() => setRows(rows.filter((_, j) => j !== i))}>×</button>
+          </div>
+        ))}
+        <Button type="button" variant="glass" onClick={() => setRows([...rows, { date: "", name: "" }])}>+ Another holiday</Button>
+      </div>
+    </form>
+  );
+}
+
+export function LeaveApplyPage() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const { data: types } = useHr("/hr/leave-types");
+  return (
+    <div>
+      <PageHeader title="Apply leave" subtitle="The request goes to HR for approval; approved days are marked in attendance." actions={<Link className="pill" to="/hr/leaves">Back to leave</Link>} />
+      {!types ? <PageLoader /> : <ApplyLeave types={types} initialEmployee={params.get("employeeId")} onDone={() => navigate("/hr/leaves")} />}
     </div>
   );
 }

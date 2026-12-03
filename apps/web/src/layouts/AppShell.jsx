@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TopProgress } from "../components/Loading.jsx";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -39,11 +39,20 @@ function ModuleItem({ m, collapsed, active, onHover }) {
 /** Panel beside the sidebar with a module's pages in short labelled columns. */
 function Flyout({ m, top, left, pathname, onEnter, onLeave, onPick }) {
   const current = activeLink(m, pathname);
-  const cols = Math.min(m.groups.length, m.groups.length > 3 ? 3 : m.groups.length);
+  // Big modules spread over 4 columns so the panel stays short.
+  const cols = m.groups.length >= 5 ? 4 : Math.min(m.groups.length, 3);
+  const ref = useRef(null);
+  const [y, setY] = useState(top);
+  // Measure the real height and keep the whole panel inside the window.
+  useLayoutEffect(() => {
+    const h = ref.current?.offsetHeight || 0;
+    setY(Math.max(12, Math.min(top, window.innerHeight - h - 12)));
+  }, [top, m.id]);
   return (
     <div
+      ref={ref}
       className="nav-flyout glass-card"
-      style={{ top, left, "--cols": cols }}
+      style={{ top: y, left, "--cols": cols }}
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
       role="menu"
@@ -70,58 +79,6 @@ function Flyout({ m, top, left, pathname, onEnter, onLeave, onPick }) {
             ))}
           </div>
         ))}
-      </div>
-    </div>
-  );
-}
-
-/** Compact bar at the top of module pages: groups as small drop-down menus. */
-function ModuleBar({ m, pathname, gstin }) {
-  const [openGroup, setOpenGroup] = useState(null);
-  const current = activeLink(m, pathname);
-  useEffect(() => setOpenGroup(null), [pathname]);
-  useEffect(() => {
-    if (!openGroup) return;
-    const close = (e) => { if (!e.target.closest?.(".module-bar")) setOpenGroup(null); };
-    const esc = (e) => e.key === "Escape" && setOpenGroup(null);
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
-  }, [openGroup]);
-  return (
-    <div className="module-bar">
-      <Link to={m.to} className="module-bar-title"><Icon name={m.icon} size={16} /> {m.label}</Link>
-      <div className="module-bar-groups">
-        {m.groups.map((g) => {
-          const isActive = g.items.some((i) => i.to === current?.to);
-          if (g.items.length === 1) {
-            const i = g.items[0];
-            return <Link key={g.label} to={i.to} className={`module-tab ${isActive ? "active" : ""}`}>{i.label}</Link>;
-          }
-          return (
-            <div key={g.label} className="relative">
-              <button type="button" className={`module-tab ${isActive ? "active" : ""} ${openGroup === g.label ? "open" : ""}`}
-                aria-expanded={openGroup === g.label} onClick={() => setOpenGroup(openGroup === g.label ? null : g.label)}>
-                {g.label}{isActive && current ? <span className="module-tab-sub">· {current.label}</span> : null}
-                <span className={`transition ${openGroup === g.label ? "rotate-180" : ""}`}><Icon name="chevron" size={13} /></span>
-              </button>
-              {openGroup === g.label && (
-                <div className="module-menu glass-card" role="menu">
-                  {g.items.map((i) => (
-                    <Link key={i.to} to={i.to} role="menuitem" className={`nav-flyout-link ${current?.to === i.to ? "active" : ""}`}>
-                      <span className="font-semibold">{i.label}</span>
-                      {i.desc && <span className="nav-flyout-desc">{i.desc}</span>}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <div className="module-bar-actions">
-        {(m.actions || []).slice(0, 2).map((a) => <Link key={a.to} to={a.to} className="nav-flyout-action">+ {a.label}</Link>)}
-        {gstin && <span className="crumb-chip hidden xl:inline-flex">GSTIN {gstin}</span>}
       </div>
     </div>
   );
@@ -158,7 +115,7 @@ export default function AppShell() {
     if (isMobile) return;
     if (!m.groups) return setFlyout(null);
     const r = el.getBoundingClientRect();
-    const top = Math.max(16, Math.min(r.top - 12, window.innerHeight - 420));
+    const top = Math.max(12, r.top - 12);
     setFlyout({ m, top });
   }
   function hideFlyoutSoon() {
@@ -228,7 +185,7 @@ export default function AppShell() {
         <div className="home-scene" />
         <div className="cursor-spot" />
       </div>
-      <div className={`splash-logo ${boot === "splash" ? "" : "to-side"} ${boot === "ready" ? "gone" : ""}`}>N</div>
+      <div className={`splash-logo ${boot === "splash" ? "" : "to-side"} ${boot === "ready" ? "gone" : ""}`}>G</div>
       <div className={`app-frame boot-${boot} ${isHome ? "is-home" : ""}`}>
       <div className="app-shell" style={{ "--side": sideOpen ? "240px" : "76px" }}>
         {isMobile && drawer && <div className="mobile-scrim" onClick={() => setDrawer(false)} aria-hidden />}
@@ -238,10 +195,10 @@ export default function AppShell() {
           onMouseLeave={() => { setHoverOpen(false); hideFlyoutSoon(); }}
         >
           <div className={`side-brand flex items-center gap-3 px-4 py-5 ${collapsed ? "justify-center" : ""}`}>
-            <div className="brand-mark h-10 w-10 rounded-2xl bg-gradient-to-br from-sky-300/90 to-blue-500/80 text-white grid place-items-center font-extrabold">N</div>
+            <div className="brand-mark h-10 w-10 rounded-2xl bg-gradient-to-br from-sky-300/90 to-blue-500/80 text-white grid place-items-center font-extrabold">G</div>
             {!collapsed && (
               <div className="min-w-0">
-                <div className="font-semibold truncate tracking-tight text-slate-800">Nexus ERP</div>
+                <div className="font-semibold truncate tracking-tight text-slate-800">Gypsy ERP</div>
                 <div className="text-[11px] text-slate-500 truncate">{company?.tradeName || company?.legalName}</div>
               </div>
             )}
@@ -319,9 +276,7 @@ export default function AppShell() {
             </div>
           </header>
           <main className="p-5 md:px-7 md:pb-8">
-            {currentModule ? (
-              <ModuleBar m={currentModule} pathname={location.pathname} gstin={company?.gstin} />
-            ) : (
+            {!currentModule && (
               <div className="crumb">
                 {crumb.split(" / ").map((part) => <span key={part} className="crumb-chip">{part}</span>)}
                 <span className="crumb-chip">GSTIN {company?.gstin || "—"}</span>

@@ -47,6 +47,13 @@ export function renderField(f, form, setForm, lookups = {}) {
         {(lookups.roles || []).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
       </select>
     );
+  } else if (f.type === "qcTemplate") {
+    control = (
+      <select value={val} onChange={(e) => on(e.target.value)}>
+        <option value="">None</option>
+        {(lookups.qcTemplates || []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+      </select>
+    );
   } else if (f.type === "warehouse") {
     control = (
       <select required={f.required} value={val} onChange={(e) => on(e.target.value)}>

@@ -1,7 +1,7 @@
 export const PRODUCT_CORE = [
   "sku", "name", "barcode", "hsnSac", "type", "categoryId", "uomId", "taxRateId",
   "purchasePrice", "salePrice", "reorderLevel", "isActive",
-  "trackingMode", "hasExpiry", "shelfLifeDays", "qcRequired", "qcParams",
+  "trackingMode", "hasExpiry", "shelfLifeDays", "qcRequired", "qcParams", "qcTemplateId",
 ];
 
 export const PRODUCT_SECTIONS = [
@@ -47,6 +47,7 @@ export const PRODUCT_SECTIONS = [
       { key: "hasExpiry", label: "Has expiry date", type: "select", options: [{ value: "false", label: "No" }, { value: "true", label: "Yes — sell earliest expiry first" }] },
       { key: "shelfLifeDays", label: "Shelf life (days)", type: "number", placeholder: "Expiry = mfg date + this" },
       { key: "qcRequired", label: "Quality check on receipt", type: "select", options: [{ value: "false", label: "No" }, { value: "true", label: "Yes — hold stock until QC passes" }] },
+      { key: "qcTemplateId", label: "Default QC form", type: "qcTemplate" },
       { key: "qcParams", label: "QC checklist (one per line: parameter | specification)", type: "textarea", span: true, placeholder: "Moisture | < 2%\nBag weight | 50 ± 0.2 kg" },
     ],
   },

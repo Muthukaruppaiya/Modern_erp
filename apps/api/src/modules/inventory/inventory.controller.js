@@ -6,9 +6,10 @@ import { paginated, parsePage } from "../../lib/pagination.js";
 import { nextDocumentNumber, nextMasterNumber } from "../../lib/numbering.js";
 import { applyStockMove } from "../../lib/stock.js";
 import { DOC_TYPES } from "@erp/shared";
-import { assertOwned, dateString } from "../../lib/guards.js";
+import { assertBins, assertOwned, dateString } from "../../lib/guards.js";
 
 async function assertProductRefs(body, companyId) {
+  if (body.qcTemplateId) await assertOwned(prisma, "qcTemplate", body.qcTemplateId, companyId, "QC form");
   await assertOwned(prisma, "uom", body.uomId, companyId, "Unit of measure");
   await assertOwned(prisma, "taxRate", body.taxRateId, companyId, "Tax rate");
   if (body.categoryId) await assertOwned(prisma, "productCategory", body.categoryId, companyId, "Category");
@@ -26,6 +27,7 @@ const trackingFields = {
   shelfLifeDays: z.number().int().min(1).max(36500).optional().nullable(),
   qcRequired: z.boolean().optional(),
   qcParams: z.array(z.object({ name: z.string().min(1).max(80), spec: z.string().max(200).optional() })).max(40).optional(),
+  qcTemplateId: z.string().uuid().optional().nullable(),
 };
 
 const productSchema = z.object({
@@ -197,8 +199,10 @@ export function inventoryRoutes(router) {
         mfgDate: dateString.optional().nullable(),
         expiryDate: dateString.optional().nullable(),
         serialNos: z.array(z.string().min(1).max(80)).max(5000).optional(),
+        binId: z.string().uuid().optional().nullable(),
       })).min(1),
     }).parse(req.body);
+    await assertBins(prisma, body.lines.map((l) => l.binId), body.warehouseId, req.companyId);
     await assertStockRefs(body.warehouseId, body.lines.map((l) => l.productId), req.companyId);
     const data = await prisma.$transaction(async (tx) => {
       const number = await nextDocumentNumber(tx, { companyId: req.companyId, docType: DOC_TYPES.STOCK_ADJUSTMENT });
@@ -215,6 +219,7 @@ export function inventoryRoutes(router) {
               productId: l.productId, qtyDelta: l.qtyDelta, batchNo: l.batchNo || null,
               mfgDate: l.mfgDate ? new Date(l.mfgDate) : null, expiryDate: l.expiryDate ? new Date(l.expiryDate) : null,
               serialNos: l.serialNos?.length ? l.serialNos : undefined,
+              binId: l.binId || null,
             })),
           },
         },
@@ -231,7 +236,7 @@ export function inventoryRoutes(router) {
           refNumber: number,
           note: body.reason,
           date: body.date,
-          batchNo: line.batchNo, mfgDate: line.mfgDate, expiryDate: line.expiryDate, serialNos: line.serialNos,
+          batchNo: line.batchNo, mfgDate: line.mfgDate, expiryDate: line.expiryDate, serialNos: line.serialNos, binId: line.binId || undefined,
           // Stock added: valued at the given cost, else current average. Stock removed (damage, expiry, QC rejects): any lot.
           ...(line.qtyDelta > 0
             ? (line.unitCost != null ? { unitCost: line.unitCost } : { costFromStock: true })
@@ -263,8 +268,10 @@ export function inventoryRoutes(router) {
         qty: z.number().positive(),
         batchNo: z.string().max(60).optional().nullable(),
         serialNos: z.array(z.string().min(1).max(80)).max(5000).optional(),
+        binId: z.string().uuid().optional().nullable(), // destination bin
       })).min(1),
     }).parse(req.body);
+    await assertBins(prisma, body.lines.map((l) => l.binId), body.toWarehouseId, req.companyId);
     await assertStockRefs([body.fromWarehouseId, body.toWarehouseId], body.lines.map((l) => l.productId), req.companyId);
     if (body.fromWarehouseId === body.toWarehouseId) {
       throw new AppError(400, "INVALID", "Warehouses must be different");
@@ -279,7 +286,7 @@ export function inventoryRoutes(router) {
           number,
           date: new Date(body.date),
           status: "CONFIRMED",
-          lines: { create: body.lines.map((l) => ({ productId: l.productId, qty: l.qty, batchNo: l.batchNo || null, serialNos: l.serialNos?.length ? l.serialNos : undefined })) },
+          lines: { create: body.lines.map((l) => ({ productId: l.productId, qty: l.qty, batchNo: l.batchNo || null, serialNos: l.serialNos?.length ? l.serialNos : undefined, binId: l.binId || null })) },
         },
       });
       for (const line of body.lines) {
@@ -310,6 +317,7 @@ export function inventoryRoutes(router) {
             expiryDate: lot.expiryDate || undefined,
             mfgDate: lot.mfgDate || undefined,
             serialNos: lot.serialNo ? [lot.serialNo] : undefined,
+            binId: line.binId || undefined,
           });
         }
       }
